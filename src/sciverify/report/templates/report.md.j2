@@ -87,6 +87,35 @@ _None extracted._
 ```
 {% endif %}
 
+{% if audit %}
+## Audit
+
+- **Summary:** {{ audit.summary_status }}
+{% if audit.notes %}
+{% for n in audit.notes -%}
+- {{ n }}
+{% endfor %}
+{% endif %}
+
+| Module | Status | Rationale | Evidence |
+| --- | --- | --- | --- |
+{% for m in audit.modules -%}
+| {{ m.title }} | {{ m.status }} | {{ m.rationale }} | {% if m.evidence %}{{ m.evidence[0] | replace('\n', ' ') }}{% else %}—{% endif %} |
+{% endfor %}
+
+{% for m in audit.modules %}
+### {{ m.title }} (`{{ m.status }}`)
+
+{{ m.rationale }}
+{% if m.evidence %}
+{% for e in m.evidence -%}
+- {{ e }}
+{% endfor %}
+{% endif %}
+
+{% endfor %}
+{% endif %}
+
 ## Methods excerpt
 
 ```

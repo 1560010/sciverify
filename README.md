@@ -2,7 +2,7 @@
 
 Open-source CLI that turns a scientific paper PDF (optional code repo URL) into an explainable credibility / reproducibility report.
 
-MVP focus: **method transparency**, whether a linked repo can be cloned and run, and whether the evidence chain looks complete. Heuristics only — no API keys required for the default path.
+MVP focus: **method transparency**, whether a linked repo can be cloned and run, whether the evidence chain looks complete, and a **six-module reasonableness audit** (Data, Method, Code reproduce, Results, Conclusion, Robustness). Heuristics only — no API keys required for the default path.
 
 ## Install
 
@@ -42,7 +42,8 @@ More detail: [`examples/README.md`](examples/README.md).
 1. **Parse PDF** (PyMuPDF) → title, methods excerpt, result-like claims, data/code URLs  
 2. **Transparency check** → code / data / seed / software version / environment declarations  
 3. **Reproduce** (optional `--repo`) → `git clone`, then Docker when usable (repo `Dockerfile`, else `docker/` sandbox image), else venv + guessed entrypoint (`main.py`, `demo.py`, …)  
-4. **Markdown report** (+ optional JSON)
+4. **Reasonableness audit** → six modules (Data / Method / Code reproduce / Results / Conclusion / Robustness), each `pass` / `warn` / `fail` / `skipped` with a short rationale; shown as an **Audit** section in the Markdown report (and in `--json-out`)  
+5. **Markdown report** (+ optional JSON)
 
 ## Docker reproduce
 
@@ -65,7 +66,7 @@ No API keys are required. Docker-dependent cases skip cleanly when Docker is not
 ## Layout
 
 ```
-src/sciverify/{parser,evidence,reproduce,report,llm,cli.py}
+src/sciverify/{parser,evidence,audit,reproduce,report,llm,cli.py}
 examples/          # fixtures, sample repo, public-paper catalog + fetch helper
 tests/
 docker/            # sandbox image used when the target repo has no Dockerfile
@@ -73,4 +74,4 @@ docker/            # sandbox image used when the target repo has no Dockerfile
 
 ## Status
 
-Post-MVP: end-to-end `sciverify check`, documented paper examples, and a usable Docker→venv reproduce path. LLM client remains stubbed; numeric result comparison is not implemented yet.
+Post-MVP: end-to-end `sciverify check`, documented paper examples, a usable Docker→venv reproduce path, and a heuristic six-module Audit section. LLM client remains stubbed; numeric result comparison is not implemented yet.
