@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}SciVerify{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <a class="brand" href="/">SciVerify</a>
+      <p class="tagline">科学论文可信度与可复现性检查</p>
+    </header>
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="foot">
+      <span>启发式检查 · 非正式同行评议</span>
+      <span>v{{ version }}</span>
+    </footer>
+  </div>
+</body>
+</html>

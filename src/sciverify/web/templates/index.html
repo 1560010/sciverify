@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}SciVerify · 上传论文{% endblock %}
+{% block content %}
+<section class="hero-tool">
+  <h1>检查一篇论文</h1>
+  <p class="lead">上传 PDF，或粘贴可直接下载的论文 URL。系统会运行透明度评分、六项合理性审计，以及文内数字关系检查。</p>
+</section>
+
+{% if error %}
+<div class="alert" role="alert">{{ error }}</div>
+{% endif %}
+
+<form class="check-form" action="/check" method="post" enctype="multipart/form-data">
+  <fieldset>
+    <legend>方式一：上传 PDF</legend>
+    <label class="file-label">
+      <span>选择 PDF 文件</span>
+      <input type="file" name="pdf_file" accept="application/pdf,.pdf" />
+    </label>
+  </fieldset>
+
+  <p class="or">或</p>
+
+  <fieldset>
+    <legend>方式二：粘贴 PDF URL</legend>
+    <label>
+      论文 PDF 链接
+      <input type="url" name="paper_url" placeholder="https://arxiv.org/pdf/1706.03762.pdf" />
+    </label>
+  </fieldset>
+
+  <fieldset class="optional">
+    <legend>可选：代码仓库复现</legend>
+    <label>
+      Git 仓库 URL（留空则跳过复现运行）
+      <input type="url" name="repo_url" placeholder="https://github.com/OWNER/REPO" />
+    </label>
+  </fieldset>
+
+  <button type="submit" class="primary">开始检查</button>
+  <p class="hint">仅会下载公开 http/https PDF；内网地址会被拒绝。单次文件上限 50 MB。</p>
+</form>
+{% endblock %}
