@@ -17,6 +17,14 @@ def test_check_cli_writes_report(tmp_path: Path) -> None:
     )
     assert result.exit_code == 0, result.output
     assert out.is_file()
-    assert "Transparency score" in out.read_text(encoding="utf-8")
+    report_text = out.read_text(encoding="utf-8")
+    assert "Transparency score" in report_text
+    assert "## Audit" in report_text
     assert json_out.is_file()
+    import json
+
+    payload = json.loads(json_out.read_text(encoding="utf-8"))
+    assert "audit" in payload
+    assert len(payload["audit"]["modules"]) == 6
     assert "Transparency score" in result.output
+    assert "Audit summary" in result.output

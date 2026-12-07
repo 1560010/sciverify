@@ -10,6 +10,7 @@ from pathlib import Path
 import click
 
 from sciverify import __version__
+from sciverify.audit import run_audit
 from sciverify.evidence import check_transparency
 from sciverify.parser import parse_pdf
 from sciverify.report.markdown import render_markdown_report, write_report
@@ -50,7 +51,7 @@ def check_cmd(
     timeout: int,
     verbose: bool,
 ) -> None:
-    """Parse PDF, score transparency, optionally reproduce a code repo, write a report."""
+    """Parse PDF, score transparency, audit reasonableness, optionally reproduce, write a report."""
     _setup_logging(verbose)
     log = logging.getLogger("sciverify.cli")
 
@@ -66,8 +67,9 @@ def check_cmd(
         log.info("Code link(s) found in PDF (not auto-run): %s", ", ".join(paper.code_links[:3]))
 
     reproduce = reproduce_repo(effective_repo, timeout=timeout)
+    audit = run_audit(paper, transparency, reproduce)
 
-    report = render_markdown_report(paper, transparency, reproduce, pdf_path=pdf)
+    report = render_markdown_report(paper, transparency, reproduce, pdf_path=pdf, audit=audit)
     destination = out_path or pdf.with_suffix(pdf.suffix + ".sciverify.md")
     write_report(report, destination)
 
@@ -76,6 +78,7 @@ def check_cmd(
             "paper": paper.to_dict(),
             "transparency": transparency.to_dict(),
             "reproduce": reproduce.to_dict(),
+            "audit": audit.to_dict(),
             "report_path": str(destination),
         }
         json_out.parent.mkdir(parents=True, exist_ok=True)
@@ -83,6 +86,7 @@ def check_cmd(
         log.info("Wrote JSON to %s", json_out)
 
     click.echo(f"Transparency score: {transparency.score}/100")
+    click.echo(f"Audit summary: {audit.summary_status}")
     click.echo(f"Reproduce: attempted={reproduce.attempted} success={reproduce.success} backend={reproduce.backend}")
     click.echo(f"Report: {destination}")
 

@@ -9,6 +9,7 @@ from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from sciverify.audit.types import AuditReport
 from sciverify.evidence.transparency import TransparencyResult
 from sciverify.parser.pdf_parser import PaperParse
 from sciverify.reproduce.runner import ReproduceResult
@@ -24,6 +25,7 @@ def render_markdown_report(
     reproduce: ReproduceResult,
     *,
     pdf_path: str | Path,
+    audit: AuditReport | None = None,
     extra: dict[str, Any] | None = None,
 ) -> str:
     """Fill the Markdown template and return the report string."""
@@ -40,6 +42,7 @@ def render_markdown_report(
         "paper": paper,
         "transparency": transparency,
         "reproduce": reproduce,
+        "audit": audit,
         "extra": extra or {},
     }
     report = template.render(**context)
