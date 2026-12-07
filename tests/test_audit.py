@@ -30,15 +30,23 @@ def test_aggregate_status_worst_wins() -> None:
     assert aggregate_status([ModuleResult("x", "X", AuditStatus.SKIPPED, "n/a")]) == AuditStatus.SKIPPED
 
 
-def test_run_audit_sample_paper_has_six_modules() -> None:
+def test_run_audit_sample_paper_has_core_modules_plus_numbers() -> None:
     paper = parse_pdf(FIXTURE)
     transparency = check_transparency(paper)
     reproduce = ReproduceResult(attempted=False, success=False, backend="skipped", notes=["n/a"])
     audit = run_audit(paper, transparency, reproduce)
 
-    assert len(audit.modules) == 6
+    assert len(audit.modules) == 7
     keys = [m.key for m in audit.modules]
-    assert keys == ["data", "method", "code_reproduce", "results", "conclusion", "robustness"]
+    assert keys == [
+        "data",
+        "method",
+        "code_reproduce",
+        "results",
+        "conclusion",
+        "robustness",
+        "number_relations",
+    ]
     assert all(isinstance(m.status, AuditStatus) for m in audit.modules)
     assert audit.summary_status in {
         AuditStatus.PASS,
@@ -55,6 +63,13 @@ def test_run_audit_sample_paper_has_six_modules() -> None:
     assert by["conclusion"].status == AuditStatus.PASS
     # sample paper has seed/params language but no sensitivity analysis
     assert by["robustness"].status == AuditStatus.WARN
+    assert by["number_relations"].title == "文内数字关系"
+    assert by["number_relations"].status in {
+        AuditStatus.PASS,
+        AuditStatus.WARN,
+        AuditStatus.FAIL,
+        AuditStatus.SKIPPED,
+    }
 
 
 def test_run_audit_low_transparency_flags_data() -> None:
@@ -140,5 +155,6 @@ def test_audit_in_markdown_and_json_shape() -> None:
 
     payload = audit.to_dict()
     assert payload["summary_status"] in {"pass", "warn", "fail", "skipped"}
-    assert len(payload["modules"]) == 6
+    assert len(payload["modules"]) == 7
     assert {m["status"] for m in payload["modules"]} <= {"pass", "warn", "fail", "skipped"}
+    assert "文内数字关系" in md

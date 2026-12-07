@@ -46,6 +46,7 @@ class PaperParse:
     doi: str | None = None
     page_count: int = 0
     raw_text_preview: str = ""
+    full_text: str = ""
     sections: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -97,6 +98,8 @@ def parse_pdf(path: str | Path) -> PaperParse:
     doi_match = _DOI_RE.search(full_text)
     doi = doi_match.group(0) if doi_match else None
 
+    # Cap retained full text so audit modules can scan numbers without huge JSON dumps.
+    full_cap = 200_000
     parsed = PaperParse(
         title=title,
         abstract=abstract,
@@ -107,6 +110,7 @@ def parse_pdf(path: str | Path) -> PaperParse:
         doi=doi,
         page_count=page_count,
         raw_text_preview=full_text[:1500],
+        full_text=full_text[:full_cap],
         sections={k: v[:2000] for k, v in sections.items()},
     )
     logger.info(
