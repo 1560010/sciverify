@@ -20,3 +20,4 @@ def test_render_markdown_contains_score() -> None:
     assert "SciVerify Report" in md
     assert "## Audit" in md
     assert "Code reproduce" in md
+    assert "文内数字关系" in md

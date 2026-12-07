@@ -1,4 +1,4 @@
-"""Shared types for the six-module reasonableness audit."""
+"""Shared types for the reasonableness audit modules."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ class ModuleResult:
 
 @dataclass
 class AuditReport:
-    """Aggregated six-module audit for a single `sciverify check` run."""
+    """Aggregated audit for a single `sciverify check` run."""
 
     modules: list[ModuleResult] = field(default_factory=list)
     summary_status: AuditStatus = AuditStatus.SKIPPED

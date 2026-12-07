@@ -1,4 +1,4 @@
-"""Orchestrate the six-module reasonableness audit."""
+"""Orchestrate the reasonableness audit (six modules + internal number relations)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from sciverify.audit.modules import (
     audit_results,
     audit_robustness,
 )
+from sciverify.audit.number_relations import audit_number_relations
 from sciverify.audit.types import AuditReport, aggregate_status
 from sciverify.evidence.transparency import TransparencyResult
 from sciverify.parser.pdf_parser import PaperParse
@@ -25,7 +26,7 @@ def run_audit(
     transparency: TransparencyResult,
     reproduce: ReproduceResult,
 ) -> AuditReport:
-    """Run all six heuristic audit modules and aggregate a summary status."""
+    """Run heuristic audit modules and aggregate a summary status."""
     modules = [
         audit_data(paper, transparency),
         audit_method(paper, transparency),
@@ -33,11 +34,14 @@ def run_audit(
         audit_results(paper, reproduce),
         audit_conclusion(paper, transparency),
         audit_robustness(paper),
+        # Practical credibility path without external reference datasets.
+        audit_number_relations(paper),
     ]
     summary = aggregate_status(modules)
     notes = [
         "Heuristic MVP — no LLM/API keys required.",
         "Statuses: pass / warn / fail / skipped.",
+        "文内数字关系 checks internal ratios/sums/%/R²–β–p consistency only (no external ground truth).",
     ]
     report = AuditReport(modules=modules, summary_status=summary, notes=notes)
     logger.info(
