@@ -1,0 +1,69 @@
+{
+  "description": "Public paper fixtures for SciVerify demos. Full PDFs are not vendored (typically 2–4 MB); fetch with fetch_papers.py.",
+  "papers": [
+    {
+      "id": "arxiv-1706.03762",
+      "title": "Attention Is All You Need",
+      "authors": "Vaswani et al.",
+      "source": "arXiv",
+      "arxiv_id": "1706.03762",
+      "pdf_url": "https://arxiv.org/pdf/1706.03762.pdf",
+      "license_note": "arXiv non-exclusive license to distribute; free to download for personal/research use. Do not redistribute the binary in this repo.",
+      "local_filename": "pdfs/arxiv-1706.03762.pdf",
+      "approx_size_mb": 2.2,
+      "suggested_repo": null,
+      "expected_transparency_themes": [
+        "Methods section present (architecture / attention)",
+        "Likely weak or absent public code/data/seed declarations in the PDF itself",
+        "Software version / environment pins uncommon in this classic paper"
+      ],
+      "limits": [
+        "Heuristic PDF parse only — no claim verification against experiments",
+        "No official companion repo is auto-run; pass --repo only if you choose a third-party reimplementation",
+        "Numeric result comparison is not implemented"
+      ]
+    },
+    {
+      "id": "arxiv-2006.11239",
+      "title": "Denoising Diffusion Probabilistic Models",
+      "authors": "Ho, Jain, Abbeel",
+      "source": "arXiv",
+      "arxiv_id": "2006.11239",
+      "pdf_url": "https://arxiv.org/pdf/2006.11239.pdf",
+      "license_note": "arXiv non-exclusive license to distribute; free to download for personal/research use. Do not redistribute the binary in this repo.",
+      "local_filename": "pdfs/arxiv-2006.11239.pdf",
+      "approx_size_mb": 10.0,
+      "suggested_repo": "https://github.com/hojonathanho/diffusion",
+      "expected_transparency_themes": [
+        "Methods-heavy generative modeling paper",
+        "May surface code-availability language and/or GitHub-style links depending on PDF text extraction",
+        "Seeds / exact environment pins may still be missing from the PDF narrative"
+      ],
+      "limits": [
+        "Official/third-party repos may need GPUs, large deps, or non-trivial setup — SciVerify only attempts a shallow clone + guessed entrypoint",
+        "Docker sandbox will not magically satisfy CUDA/hardware requirements",
+        "Treat reproduce success as 'process started cleanly', not 'paper numbers matched'"
+      ]
+    },
+    {
+      "id": "local-sample-transparent",
+      "title": "A Tiny Transparent Experiment on Synthetic Data",
+      "authors": "SciVerify Demo",
+      "source": "bundled fixture",
+      "arxiv_id": null,
+      "pdf_url": null,
+      "license_note": "Bundled MIT-project fixture; safe to redistribute with SciVerify.",
+      "local_filename": "../sample_paper.pdf",
+      "approx_size_mb": 0.002,
+      "suggested_repo": null,
+      "expected_transparency_themes": [
+        "Code + data availability language",
+        "Random seed declaration",
+        "Software / environment signals (requirements / versions)"
+      ],
+      "limits": [
+        "Synthetic one-page PDF for offline CI — not a real publication"
+      ]
+    }
+  ]
+}
