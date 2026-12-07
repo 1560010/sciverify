@@ -1,4 +1,8 @@
-"""Heuristic implementations for the six reasonableness audit modules.
+"""Heuristic implementations for reasonableness audit modules.
+
+Default `sciverify check` / web path only runs 数据 + 方法 + 文内数字关系.
+Results / Conclusion / Robustness / Code reproduce remain here for optional
+or future opt-in use; they are not wired into the default engine.
 
 No API keys required. Modules reuse parser + evidence + reproduce outputs.
 """
@@ -160,7 +164,7 @@ def audit_data(paper: PaperParse, transparency: TransparencyResult) -> ModuleRes
     if has_link and has_host and not proprietary:
         return ModuleResult(
             key="data",
-            title="Data",
+            title="数据",
             status=AuditStatus.PASS,
             rationale="Public archive/data URL found; no proprietary-withholding language detected.",
             evidence=evidence,
@@ -168,7 +172,7 @@ def audit_data(paper: PaperParse, transparency: TransparencyResult) -> ModuleRes
     if proprietary and not has_link:
         return ModuleResult(
             key="data",
-            title="Data",
+            title="数据",
             status=AuditStatus.FAIL,
             rationale="Data appears withheld or proprietary with no public access link.",
             evidence=evidence,
@@ -176,7 +180,7 @@ def audit_data(paper: PaperParse, transparency: TransparencyResult) -> ModuleRes
     if has_link and not has_host:
         return ModuleResult(
             key="data",
-            title="Data",
+            title="数据",
             status=AuditStatus.WARN,
             rationale="Data URL present but not a recognized public archive host.",
             evidence=evidence,
@@ -184,7 +188,7 @@ def audit_data(paper: PaperParse, transparency: TransparencyResult) -> ModuleRes
     if mentions_data and not has_link:
         return ModuleResult(
             key="data",
-            title="Data",
+            title="数据",
             status=AuditStatus.WARN,
             rationale="Dataset mentioned without an extractable public data URL.",
             evidence=evidence,
@@ -192,14 +196,14 @@ def audit_data(paper: PaperParse, transparency: TransparencyResult) -> ModuleRes
     if not mentions_data and not has_link:
         return ModuleResult(
             key="data",
-            title="Data",
+            title="数据",
             status=AuditStatus.FAIL,
             rationale="No data availability statement or dataset link detected.",
             evidence=evidence,
         )
     return ModuleResult(
         key="data",
-        title="Data",
+        title="数据",
         status=AuditStatus.WARN,
         rationale="Partial data signals; verify authenticity and completeness manually.",
         evidence=evidence,
@@ -229,7 +233,7 @@ def audit_method(paper: PaperParse, transparency: TransparencyResult) -> ModuleR
     if not has_methods:
         return ModuleResult(
             key="method",
-            title="Method",
+            title="方法",
             status=AuditStatus.FAIL,
             rationale="No methods text extracted; cannot assess formulas, units, or stats.",
             evidence=evidence,
@@ -237,7 +241,7 @@ def audit_method(paper: PaperParse, transparency: TransparencyResult) -> ModuleR
     if proprietary and not (has_stats or has_formula):
         return ModuleResult(
             key="method",
-            title="Method",
+            title="方法",
             status=AuditStatus.FAIL,
             rationale="Methods language looks opaque/proprietary with little statistical detail.",
             evidence=evidence,
@@ -247,7 +251,7 @@ def audit_method(paper: PaperParse, transparency: TransparencyResult) -> ModuleR
     if signals >= 2:
         return ModuleResult(
             key="method",
-            title="Method",
+            title="方法",
             status=AuditStatus.PASS,
             rationale="Methods text includes multiple of: stats language, units/metrics, formulas, software versions.",
             evidence=evidence,
@@ -255,14 +259,14 @@ def audit_method(paper: PaperParse, transparency: TransparencyResult) -> ModuleR
     if signals == 1:
         return ModuleResult(
             key="method",
-            title="Method",
+            title="方法",
             status=AuditStatus.WARN,
             rationale="Methods present but thin on formulas/units/statistical detail.",
             evidence=evidence,
         )
     return ModuleResult(
         key="method",
-        title="Method",
+        title="方法",
         status=AuditStatus.WARN,
         rationale="Methods section found without clear stats, units, formula, or version signals.",
         evidence=evidence,

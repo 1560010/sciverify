@@ -62,7 +62,7 @@ _TEMPLATES.env.filters["transparency_zh"] = _transparency_zh
 def create_app() -> FastAPI:
     app = FastAPI(
         title="SciVerify Web",
-        description="上传论文 PDF 或粘贴 URL，在浏览器中查看可信度 / 可复现性检查报告。",
+        description="上传论文 PDF 或粘贴 URL，在浏览器中查看数字可信度检查报告（数据 · 方法 · 文内数字关系）。",
         version=__version__,
     )
 

@@ -26,6 +26,8 @@ def test_index_page_chinese() -> None:
     assert resp.status_code == 200
     assert "上传" in resp.text
     assert "SciVerify" in resp.text
+    assert "文内数字关系" in resp.text
+    assert "六项" not in resp.text
 
 
 def test_upload_pdf_shows_report_and_markdown_download() -> None:
@@ -44,8 +46,13 @@ def test_upload_pdf_shows_report_and_markdown_download() -> None:
     page = client.get(loc)
     assert page.status_code == 200
     assert "透明度得分" in page.text
-    assert "合理性审计" in page.text
+    assert "数字可信度审计" in page.text
+    assert "数据" in page.text
+    assert "方法" in page.text
     assert "文内数字关系" in page.text
+    assert "Results" not in page.text
+    assert "Robustness" not in page.text
+    assert "Code reproduce" not in page.text
 
     token = loc.rsplit("/", 1)[-1]
     md = client.get(f"/report/{token}/download.md")
