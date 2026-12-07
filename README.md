@@ -7,11 +7,11 @@ MVP focus: **method transparency**, whether a linked repo can be cloned and run,
 ## Install
 
 ```bash
-cd F:\SciVerify   # or your clone path
+cd sciverify   # or your clone path
 python -m pip install -e ".[dev]"
 ```
 
-Requires **Python 3.11+**. Docker is preferred for reproduce when available; otherwise SciVerify falls back to `subprocess` + a throwaway venv.
+Requires **Python 3.11+**. Docker is preferred for reproduce when the CLI and daemon are available; otherwise SciVerify falls back to `subprocess` + a throwaway venv (with a clear log line when Docker is skipped).
 
 ## Usage
 
@@ -26,14 +26,33 @@ sciverify check examples/sample_paper.pdf --repo https://github.com/OWNER/REPO
 sciverify check examples/sample_paper.pdf --out report.md --json-out report.json -v
 ```
 
-More notes: see `examples/README.md`.
+## Paper examples
+
+| Example | Command | Transparency themes | Notes / limits |
+|---------|---------|---------------------|----------------|
+| Local high-transparency fixture | `sciverify check examples/sample_paper.pdf` | Code/data availability, seed, environment signals | Synthetic 1-page PDF for offline CI |
+| Local low-transparency fixture | `sciverify check examples/low_transparency.pdf` | Missing code/data/seed/env; proprietary methods language | Still heuristic — not a peer review |
+| Public arXiv (Attention, 1706.03762) | `python examples/papers/fetch_papers.py` then `sciverify check examples/papers/pdfs/arxiv-1706.03762.pdf` | Methods-heavy; weak code/data/seed pins in-PDF | PDF ~2.2 MB, not vendored; see `examples/papers/catalog.json` |
+| Public arXiv (DDPM, 2006.11239) + optional repo | fetch, then `sciverify check …/arxiv-2006.11239.pdf --repo https://github.com/hojonathanho/diffusion` | Methods + possible code-availability signals | Shallow clone only; GPU/heavy deps may fail — success ≠ numeric match |
+
+More detail: [`examples/README.md`](examples/README.md).
 
 ## What it does
 
 1. **Parse PDF** (PyMuPDF) → title, methods excerpt, result-like claims, data/code URLs  
 2. **Transparency check** → code / data / seed / software version / environment declarations  
-3. **Reproduce** (optional `--repo`) → `git clone`, then Docker if a Dockerfile exists, else venv + guessed entrypoint (`main.py`, `demo.py`, …)  
+3. **Reproduce** (optional `--repo`) → `git clone`, then Docker when usable (repo `Dockerfile`, else `docker/` sandbox image), else venv + guessed entrypoint (`main.py`, `demo.py`, …)  
 4. **Markdown report** (+ optional JSON)
+
+## Docker reproduce
+
+- **Preferred:** Docker CLI + running daemon.
+- **Repo Dockerfile:** build/run that image.
+- **No Dockerfile:** build the SciVerify sandbox from [`docker/Dockerfile`](docker/Dockerfile), mount the clone at `/work`, install `requirements.txt` if present, run a guessed entrypoint.
+- **Unavailable:** log the reason (`docker` missing or daemon unreachable) and fall back to venv.
+- Override asset location with `SCIVERIFY_DOCKER_DIR` if needed.
+
+Smoke-check Docker yourself with `docker info`; SciVerify does the same probe before choosing a backend.
 
 ## Tests
 
@@ -41,15 +60,17 @@ More notes: see `examples/README.md`.
 pytest -q
 ```
 
+No API keys are required. Docker-dependent cases skip cleanly when Docker is not available.
+
 ## Layout
 
 ```
 src/sciverify/{parser,evidence,reproduce,report,llm,cli.py}
-examples/   # sample PDF + tiny runnable repo
+examples/          # fixtures, sample repo, public-paper catalog + fetch helper
 tests/
-docker/     # optional sandbox image stub
+docker/            # sandbox image used when the target repo has no Dockerfile
 ```
 
 ## Status
 
-MVP skeleton: end-to-end `sciverify check` works offline. LLM client is stubbed; numeric result comparison is not implemented yet.
+Post-MVP: end-to-end `sciverify check`, documented paper examples, and a usable Docker→venv reproduce path. LLM client remains stubbed; numeric result comparison is not implemented yet.
