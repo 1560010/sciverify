@@ -19,5 +19,9 @@ def test_render_markdown_contains_score() -> None:
     assert str(int(transparency.score)) in md or f"{transparency.score}" in md
     assert "SciVerify Report" in md
     assert "## Audit" in md
-    assert "Code reproduce" in md
+    assert "数据" in md
+    assert "方法" in md
     assert "文内数字关系" in md
+    assert "Code reproduce" not in md
+    assert "Robustness" not in md
+    assert "Conclusion" not in md

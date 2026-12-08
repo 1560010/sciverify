@@ -1,10 +1,17 @@
-"""Tests for six-module reasonableness audit scoring/status aggregation."""
+"""Tests for numbers-focused default audit (数据 / 方法 / 文内数字关系)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from sciverify.audit import AuditStatus, aggregate_status, run_audit
+from sciverify.audit.engine import DEFAULT_AUDIT_KEYS
+from sciverify.audit.modules import (
+    audit_code_reproduce,
+    audit_conclusion,
+    audit_results,
+    audit_robustness,
+)
 from sciverify.audit.types import ModuleResult
 from sciverify.evidence import check_transparency
 from sciverify.parser import parse_pdf
@@ -30,23 +37,17 @@ def test_aggregate_status_worst_wins() -> None:
     assert aggregate_status([ModuleResult("x", "X", AuditStatus.SKIPPED, "n/a")]) == AuditStatus.SKIPPED
 
 
-def test_run_audit_sample_paper_has_core_modules_plus_numbers() -> None:
+def test_run_audit_default_is_numbers_focused() -> None:
     paper = parse_pdf(FIXTURE)
     transparency = check_transparency(paper)
     reproduce = ReproduceResult(attempted=False, success=False, backend="skipped", notes=["n/a"])
     audit = run_audit(paper, transparency, reproduce)
 
-    assert len(audit.modules) == 7
+    assert len(audit.modules) == 3
     keys = [m.key for m in audit.modules]
-    assert keys == [
-        "data",
-        "method",
-        "code_reproduce",
-        "results",
-        "conclusion",
-        "robustness",
-        "number_relations",
-    ]
+    assert keys == list(DEFAULT_AUDIT_KEYS)
+    assert keys == ["data", "method", "number_relations"]
+    assert [m.title for m in audit.modules] == ["数据", "方法", "文内数字关系"]
     assert all(isinstance(m.status, AuditStatus) for m in audit.modules)
     assert audit.summary_status in {
         AuditStatus.PASS,
@@ -58,11 +59,6 @@ def test_run_audit_sample_paper_has_core_modules_plus_numbers() -> None:
     by = audit.by_key()
     assert by["data"].status == AuditStatus.PASS
     assert by["method"].status == AuditStatus.PASS
-    assert by["code_reproduce"].status == AuditStatus.SKIPPED
-    assert by["results"].status == AuditStatus.WARN  # claims present, no --repo
-    assert by["conclusion"].status == AuditStatus.PASS
-    # sample paper has seed/params language but no sensitivity analysis
-    assert by["robustness"].status == AuditStatus.WARN
     assert by["number_relations"].title == "文内数字关系"
     assert by["number_relations"].status in {
         AuditStatus.PASS,
@@ -70,6 +66,8 @@ def test_run_audit_sample_paper_has_core_modules_plus_numbers() -> None:
         AuditStatus.FAIL,
         AuditStatus.SKIPPED,
     }
+    for removed in ("code_reproduce", "results", "conclusion", "robustness"):
+        assert removed not in by
 
 
 def test_run_audit_low_transparency_flags_data() -> None:
@@ -79,10 +77,11 @@ def test_run_audit_low_transparency_flags_data() -> None:
     audit = run_audit(paper, transparency, reproduce)
     by = audit.by_key()
     assert by["data"].status == AuditStatus.FAIL
-    assert by["conclusion"].status in {AuditStatus.WARN, AuditStatus.FAIL}
+    assert set(by) == {"data", "method", "number_relations"}
 
 
-def test_code_reproduce_wraps_success() -> None:
+def test_optional_modules_still_callable() -> None:
+    """Removed-from-default helpers remain importable for opt-in / future use."""
     paper = PaperParse(title="t", code_links=["https://github.com/x/y"])
     transparency = check_transparency(paper)
     reproduce = ReproduceResult(
@@ -93,22 +92,41 @@ def test_code_reproduce_wraps_success() -> None:
         command="python main.py",
         notes=["ok"],
     )
-    audit = run_audit(paper, transparency, reproduce)
-    assert audit.by_key()["code_reproduce"].status == AuditStatus.PASS
+    assert audit_code_reproduce(reproduce, paper).status == AuditStatus.PASS
 
-
-def test_code_reproduce_fail_on_clone_error() -> None:
-    paper = PaperParse(title="t")
-    transparency = check_transparency(paper)
-    reproduce = ReproduceResult(
+    fail_repro = ReproduceResult(
         attempted=True,
         success=False,
         backend="none",
         repo_url="https://github.com/x/y",
         error="git clone failed",
     )
-    audit = run_audit(paper, transparency, reproduce)
-    assert audit.by_key()["code_reproduce"].status == AuditStatus.FAIL
+    assert audit_code_reproduce(fail_repro, paper).status == AuditStatus.FAIL
+
+    results_paper = PaperParse(
+        title="t",
+        result_claims=["We find that accuracy significantly improved (p < 0.01)."],
+        methods="Figure 1 shows the ROC curve.",
+    )
+    assert audit_results(results_paper, reproduce).status in {
+        AuditStatus.PASS,
+        AuditStatus.WARN,
+        AuditStatus.FAIL,
+        AuditStatus.SKIPPED,
+    }
+
+    robust = PaperParse(
+        title="t",
+        methods="We ran a sensitivity analysis and ablation over learning rate.",
+        result_claims=["Our results show stable gains under leave-one-out."],
+    )
+    assert audit_robustness(robust).status == AuditStatus.PASS
+    assert audit_conclusion(robust, check_transparency(robust)).status in {
+        AuditStatus.PASS,
+        AuditStatus.WARN,
+        AuditStatus.FAIL,
+        AuditStatus.SKIPPED,
+    }
 
 
 def test_results_pass_with_artifacts(tmp_path: Path) -> None:
@@ -120,27 +138,13 @@ def test_results_pass_with_artifacts(tmp_path: Path) -> None:
         result_claims=["We find that accuracy significantly improved (p < 0.01)."],
         methods="Figure 1 shows the ROC curve.",
     )
-    transparency = check_transparency(paper)
     reproduce = ReproduceResult(
         attempted=True,
         success=True,
         backend="venv",
         workdir=str(tmp_path),
     )
-    audit = run_audit(paper, transparency, reproduce)
-    assert audit.by_key()["results"].status == AuditStatus.PASS
-
-
-def test_robustness_pass_on_sensitivity_language() -> None:
-    paper = PaperParse(
-        title="t",
-        methods="We ran a sensitivity analysis and ablation over learning rate.",
-        result_claims=["Our results show stable gains under leave-one-out."],
-    )
-    transparency = check_transparency(paper)
-    reproduce = ReproduceResult(attempted=False, success=False, backend="skipped")
-    audit = run_audit(paper, transparency, reproduce)
-    assert audit.by_key()["robustness"].status == AuditStatus.PASS
+    assert audit_results(paper, reproduce).status == AuditStatus.PASS
 
 
 def test_audit_in_markdown_and_json_shape() -> None:
@@ -151,10 +155,13 @@ def test_audit_in_markdown_and_json_shape() -> None:
     md = render_markdown_report(paper, transparency, reproduce, pdf_path=FIXTURE, audit=audit)
     assert "## Audit" in md
     assert "| Module | Status | Rationale | Evidence |" in md
-    assert "Data" in md and "Robustness" in md
+    assert "数据" in md and "方法" in md and "文内数字关系" in md
+    assert "Robustness" not in md
+    assert "Code reproduce" not in md
+    assert "Conclusion" not in md
 
     payload = audit.to_dict()
     assert payload["summary_status"] in {"pass", "warn", "fail", "skipped"}
-    assert len(payload["modules"]) == 7
+    assert len(payload["modules"]) == 3
     assert {m["status"] for m in payload["modules"]} <= {"pass", "warn", "fail", "skipped"}
     assert "文内数字关系" in md

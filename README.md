@@ -2,7 +2,7 @@
 
 Open-source CLI **and browser UI** that turns a scientific paper PDF (optional code repo URL) into an explainable credibility / reproducibility report.
 
-MVP focus: **method transparency**, whether a linked repo can be cloned and run, whether the evidence chain looks complete, a **six-module reasonableness audit** (Data, Method, Code reproduce, Results, Conclusion, Robustness), and **文内数字关系** (internal numeric consistency — ratios, sums, percentages, R²/β/p clusters — without external reference data). Heuristics only — no API keys required for the default path.
+MVP focus: **method transparency**, whether a linked repo can be cloned and run, and a **numbers-focused reasonableness audit** — **数据 (Data)**, **方法 (Method)**, and **文内数字关系** (internal numeric consistency — ratios, sums, percentages, R²/β/p clusters — without external reference data). Default `sciverify check` / web reports omit Results, Conclusion, Robustness, and Code reproduce. Heuristics only — no API keys required for the default path.
 
 ## Install
 
@@ -66,9 +66,9 @@ More detail: [`examples/README.md`](examples/README.md).
 1. **Parse PDF** (PyMuPDF) → title, methods excerpt, result-like claims, data/code URLs  
 2. **Transparency check** → code / data / seed / software version / environment declarations  
 3. **Reproduce** (optional `--repo`) → `git clone`, then Docker when usable (repo `Dockerfile`, else `docker/` sandbox image), else venv + guessed entrypoint (`main.py`, `demo.py`, …)  
-4. **Reasonableness audit** → six modules (Data / Method / Code reproduce / Results / Conclusion / Robustness) plus **文内数字关系** (internal number relations; no external ground truth), each `pass` / `warn` / `fail` / `skipped` with a short rationale; shown as an **Audit** section in the Markdown report (and in `--json-out`)  
+4. **Reasonableness audit (default)** → three modules — **数据** / **方法** / **文内数字关系** — each `pass` / `warn` / `fail` / `skipped` with a short rationale; shown as an **Audit** section in the Markdown report (and in `--json-out`). Results / Conclusion / Robustness / Code reproduce are not included on the default path  
 5. **Markdown report** (+ optional JSON)  
-6. **Web UI** → same pipeline via FastAPI (`sciverify.pipeline.run_check`)
+6. **Web UI** → same numbers-focused pipeline via FastAPI (`sciverify.pipeline.run_check`)
 
 ## Docker reproduce
 
@@ -99,4 +99,4 @@ docker/            # reproduce sandbox + optional web.Dockerfile
 
 ## Status
 
-Post-MVP: end-to-end `sciverify check`, browser upload UI, documented paper examples, a usable Docker→venv reproduce path, a heuristic six-module Audit section, and internal number-relation checks (文内数字关系) that do not require external datasets. LLM client remains stubbed; external numeric ground-truth comparison is intentionally out of scope for the default path.
+Post-MVP: end-to-end `sciverify check`, browser upload UI, documented paper examples, optional Docker→venv reproduce via `--repo`, and a default numbers-focused Audit section (数据 / 方法 / 文内数字关系) that does not require external datasets. LLM client remains stubbed; external numeric ground-truth comparison and the extra audit modules (Results / Conclusion / Robustness / Code reproduce) are intentionally out of the default path.
