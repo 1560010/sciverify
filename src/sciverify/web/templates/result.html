@@ -16,55 +16,36 @@
 </section>
 
 <section class="panel score-panel">
-  <h2>透明度得分</h2>
-  <p class="score"><span class="num">{{ transparency_score }}</span><span class="den">/ 100</span></p>
-  <table>
-    <thead>
-      <tr><th>检查项</th><th>是否具备</th><th>证据</th></tr>
-    </thead>
-    <tbody>
-      {% for item in transparency_items %}
-      <tr>
-        <td>{{ item.key | transparency_zh }}</td>
-        <td>{% if item.present %}是{% else %}否{% endif %}</td>
-        <td class="muted">{{ item.evidence or "—" }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% if transparency_missing %}
-  <h3>缺失项</h3>
-  <ul>
-    {% for m in transparency_missing %}
-    <li><code>{{ m }}</code></li>
+  <h2>得分</h2>
+  <p class="score"><span class="num">{{ score }}</span><span class="den">/ 100</span></p>
+  <p class="summary">{{ data_note }}</p>
+  <ul class="meta">
+    <li>数据得分：{{ data_score }} / 100（主得分）</li>
+    <li>方法子分：{{ method_score }} / 100（不覆盖数据得分）</li>
+  </ul>
+</section>
+
+<section class="panel">
+  <h2>数据</h2>
+  {% if data_module %}
+  <p class="summary">
+    状态：
+    <span class="badge badge-{{ data_module.status }}">{{ data_module.status | status_zh }}</span>
+  </p>
+  <p>{{ data_module.rationale }}</p>
+  {% if data_module.evidence %}
+  <h3>证据</h3>
+  <ul class="evidence">
+    {% for e in data_module.evidence[:8] %}
+    <li>{{ e }}</li>
     {% endfor %}
   </ul>
   {% endif %}
-</section>
+  {% else %}
+  <p class="muted">无数据模块结果。</p>
+  {% endif %}
 
-<section class="panel">
-  <h2>数字可信度审计</h2>
-  <p class="summary">默认模块：数据 · 方法 · 文内数字关系。总体状态：
-    <span class="badge badge-{{ audit_summary }}">{{ audit_summary | status_zh }}</span>
-  </p>
-  <table>
-    <thead>
-      <tr><th>模块</th><th>状态</th><th>说明</th></tr>
-    </thead>
-    <tbody>
-      {% for m in audit_modules %}
-      <tr>
-        <td>{{ m.title }}</td>
-        <td><span class="badge badge-{{ m.status }}">{{ m.status | status_zh }}</span></td>
-        <td>{{ m.rationale }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</section>
-
-<section class="panel">
-  <h2>文内数字关系</h2>
+  <h3>文内数字关系（计入数据得分）</h3>
   {% if number_relations %}
   <p class="summary">
     状态：
@@ -72,7 +53,6 @@
   </p>
   <p>{{ number_relations.rationale }}</p>
   {% if number_relations.evidence %}
-  <h3>证据摘要</h3>
   <ul class="evidence">
     {% for e in number_relations.evidence[:8] %}
     <li>{{ e }}</li>
@@ -84,9 +64,31 @@
   {% endif %}
 </section>
 
+<section class="panel">
+  <h2>方法</h2>
+  {% if method_module %}
+  <p class="summary">
+    状态：
+    <span class="badge badge-{{ method_module.status }}">{{ method_module.status | status_zh }}</span>
+    · 子分 {{ method_score }} / 100
+  </p>
+  <p>{{ method_module.rationale }}</p>
+  <p class="muted">{{ method_note }}</p>
+  {% if method_module.evidence %}
+  <ul class="evidence">
+    {% for e in method_module.evidence[:6] %}
+    <li>{{ e }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% else %}
+  <p class="muted">无方法模块结果。</p>
+  {% endif %}
+</section>
+
 {% if reproduce and reproduce.attempted %}
 <section class="panel">
-  <h2>代码复现</h2>
+  <h2>代码复现（可选）</h2>
   <ul class="meta">
     <li>成功：{% if reproduce.success %}是{% else %}否{% endif %}</li>
     <li>后端：{{ reproduce.backend or "—" }}</li>

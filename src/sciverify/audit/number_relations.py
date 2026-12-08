@@ -2,12 +2,15 @@
 
 Heuristic-first: extract numbers from paper text and flag inconsistent or
 unsupported *internal* relations — ratios, differences, sums, percentages of
-totals, R²/β/p bound clusters, and simple table-row arithmetic.
+totals, R²/β/p bound clusters, table-row arithmetic — plus fabrication-suspicion
+signals (duplicate rows, near-perfect column correlation, duplicated patterns,
+impossible percentages, over-round table clusters).
 """
 
 from __future__ import annotations
 
 import logging
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Iterable
@@ -26,6 +29,7 @@ _ABS_TOL = 0.15
 
 _NUM = r"[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
 _NUM_RE = re.compile(_NUM)
+_STANDALONE_PCT_RE = re.compile(rf"(?<![\d.])({_NUM})\s*%")
 _RANGE_RE = re.compile(
     rf"(?P<a>{_NUM})\s*(?:–|-|—|to)\s*(?P<b>{_NUM})\s*(?P<unit>%|°C|℃|W/m²|W/m2|mm|cm|m)?",
     re.I,
@@ -544,11 +548,194 @@ def _check_pct_cluster_sum(text: str, out: list[RelationFinding]) -> None:
         # Else: likely independent rates, not a partition — skip.
 
 
+def _pearson(xs: list[float], ys: list[float]) -> float | None:
+    n = len(xs)
+    if n < 4 or n != len(ys):
+        return None
+    mx = sum(xs) / n
+    my = sum(ys) / n
+    num = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    den_x = math.sqrt(sum((x - mx) ** 2 for x in xs))
+    den_y = math.sqrt(sum((y - my) ** 2 for y in ys))
+    if den_x < 1e-12 or den_y < 1e-12:
+        return None
+    return num / (den_x * den_y)
+
+
+def _extract_table_groups(text: str) -> list[list[tuple[str, list[float], int, int]]]:
+    """Reuse table-row parsing to group nearby equal-width numeric rows."""
+    rows: list[tuple[str, list[float], int, int]] = []
+    for m in _TABLE_ROW_RE.finditer(text):
+        label = (m.group("label") or "").strip()
+        nums = [_parse_num(x) for x in _NUM_RE.findall(m.group("nums"))]
+        if len(nums) < 3:
+            continue
+        if len(label.split()) > 8:
+            continue
+        rows.append((label, nums, m.start(), m.end()))
+    if len(rows) < 2:
+        return []
+
+    groups: list[list[tuple[str, list[float], int, int]]] = []
+    i = 0
+    while i < len(rows):
+        _, nums, _, end = rows[i]
+        group = [rows[i]]
+        j = i + 1
+        while j < len(rows) and rows[j][2] - end < 400 and len(rows[j][1]) == len(nums):
+            group.append(rows[j])
+            end = rows[j][3]
+            j += 1
+        i = j
+        if len(group) >= 3:
+            groups.append(group)
+    return groups
+
+
+def _check_fabrication_tables(text: str, out: list[RelationFinding]) -> None:
+    """Flag duplicate rows, near-perfect column correlation, round-number clusters."""
+    for group in _extract_table_groups(text):
+        snippet = _snip(text, group[0][2], group[-1][3], pad=10)[:220]
+        # Duplicate numeric rows (excluding total labels).
+        body = [g for g in group if not _TOTAL_LABEL_RE.search(g[0])]
+        seen: dict[tuple[float, ...], str] = {}
+        for label, nums, _, _ in body:
+            key = tuple(round(n, 6) for n in nums)
+            if key in seen:
+                out.append(
+                    RelationFinding(
+                        kind="duplicate_row",
+                        status=AuditStatus.FAIL,
+                        message=(
+                            f"Table rows look duplicated ({seen[key]!r} vs {label!r}); "
+                            "possible fabricated copy-paste"
+                        ),
+                        snippet=snippet,
+                    )
+                )
+                break
+            seen[key] = label or "(unnamed)"
+
+        if len(body) >= 4:
+            ncols = len(body[0][1])
+            # Near-perfect correlation between column pairs → suspicion when
+            # labels do not suggest derived quantities.
+            for c1 in range(ncols):
+                for c2 in range(c1 + 1, ncols):
+                    xs = [r[1][c1] for r in body]
+                    ys = [r[1][c2] for r in body]
+                    r = _pearson(xs, ys)
+                    if r is None:
+                        continue
+                    if abs(r) >= 0.995 and len({round(x, 6) for x in xs}) >= 3:
+                        out.append(
+                            RelationFinding(
+                                kind="column_correlation",
+                                status=AuditStatus.WARN,
+                                message=(
+                                    f"Columns {c1 + 1} and {c2 + 1} are nearly perfectly "
+                                    f"correlated (r≈{r:.4f}); check if values were fabricated "
+                                    "or one column is a trivial transform"
+                                ),
+                                snippet=snippet,
+                                observed=r,
+                            )
+                        )
+
+            # Over-abundance of round multiples of 5/10 in a numeric table.
+            flat = [n for _, nums, _, _ in body for n in nums]
+            if len(flat) >= 12:
+                roundish = sum(1 for n in flat if abs(n) >= 10 and abs(n % 5) < 1e-9)
+                ratio = roundish / len(flat)
+                if ratio >= 0.85:
+                    out.append(
+                        RelationFinding(
+                            kind="round_number_cluster",
+                            status=AuditStatus.WARN,
+                            message=(
+                                f"{ratio:.0%} of table values are multiples of 5 "
+                                f"({roundish}/{len(flat)}); unusually round for raw measurements"
+                            ),
+                            snippet=snippet,
+                            observed=ratio,
+                        )
+                    )
+
+
+def _check_duplicated_number_patterns(text: str, out: list[RelationFinding]) -> None:
+    """Flag the same multi-number sequence repeating in separate passages."""
+    seqs: list[tuple[tuple[float, ...], int, int]] = []
+    for m in re.finditer(rf"(?:{_NUM}[\s,;|/]+){{3,}}{_NUM}", text):
+        nums = tuple(_parse_num(x) for x in _NUM_RE.findall(m.group(0)))
+        if len(nums) < 4:
+            continue
+        # Avoid DOI/URL windows only (not every digit neighbor — sequences are numeric).
+        window = text[max(0, m.start() - 24) : min(len(text), m.end() + 24)]
+        if re.search(r"(https?://|doi\.org|\bdoi:)", window, re.I):
+            continue
+        seqs.append((nums, m.start(), m.end()))
+
+    seen: dict[tuple[float, ...], int] = {}
+    for nums, start, end in seqs:
+        if nums in seen:
+            prev = seen[nums]
+            # Require a clear gap so the same table row is not double-counted.
+            if abs(start - prev) > 40:
+                out.append(
+                    RelationFinding(
+                        kind="duplicated_pattern",
+                        status=AuditStatus.WARN,
+                        message=(
+                            f"Identical {len(nums)}-number sequence repeats in distant passages; "
+                            "possible fabricated reuse"
+                        ),
+                        snippet=_snip(text, start, end),
+                    )
+                )
+                return
+        else:
+            seen[nums] = start
+
+
+def _check_impossible_percentages(text: str, out: list[RelationFinding]) -> None:
+    """Flag share-like percentages clearly above 100% with partition language."""
+    for m in _STANDALONE_PCT_RE.finditer(text):
+        pct = _parse_num(m.group(1))
+        if pct <= 100.5:
+            continue
+        window = text[max(0, m.start() - 60) : m.end() + 40]
+        # Growth rates like "increased 150%" are OK — skip those first.
+        if re.search(
+            r"\b(increas\w*|decreas\w*|rose|fell|growth|change|提升|下降)\b",
+            window,
+            re.I,
+        ):
+            continue
+        if re.search(
+            r"\b(share|proportion|percent\s+of|account(?:ed|ing)?\s+for|"
+            r"accuracy|sensitivity|specificity|recall|precision|AUC|"
+            r"占比|比例|百分比)\b",
+            window,
+            re.I,
+        ):
+            out.append(
+                RelationFinding(
+                    kind="impossible_pct",
+                    status=AuditStatus.FAIL,
+                    message=f"Reported share/accuracy-like percentage {pct:g}% exceeds 100%",
+                    snippet=_snip(text, m.start(), m.end()),
+                    observed=pct,
+                )
+            )
+
+
 def analyze_number_relations(text: str) -> NumberRelationsResult:
     """Run all internal numeric heuristics on free text."""
     cleaned = text.replace("\u00ad", "")
     numbers_seen = len(_NUM_RE.findall(cleaned))
     findings: list[RelationFinding] = []
+    # Always run single-token fraud checks (e.g. impossible share %).
+    _check_impossible_percentages(cleaned, findings)
     if numbers_seen < 2:
         return NumberRelationsResult(findings=findings, numbers_seen=numbers_seen)
 
@@ -560,14 +747,16 @@ def analyze_number_relations(text: str) -> NumberRelationsResult:
     _check_stat_clusters(cleaned, findings)
     _check_table_rows(cleaned, findings)
     _check_pct_cluster_sum(cleaned, findings)
+    _check_fabrication_tables(cleaned, findings)
+    _check_duplicated_number_patterns(cleaned, findings)
     return NumberRelationsResult(findings=findings, numbers_seen=numbers_seen)
 
 
 def _aggregate_module_status(result: NumberRelationsResult) -> AuditStatus:
-    if result.numbers_seen < 2:
-        return AuditStatus.SKIPPED
     if result.fails:
         return AuditStatus.FAIL
+    if result.numbers_seen < 2 and not result.findings:
+        return AuditStatus.SKIPPED
     # Only count actionable checks (ignore pure PASS noise for warn threshold).
     actionable = [f for f in result.findings if f.status != AuditStatus.PASS]
     if actionable:

@@ -1,4 +1,4 @@
-"""FastAPI web UI: upload PDF or paste URL → SciVerify check report."""
+"""FastAPI web UI: upload PDF or paste DOI/URL → SciVerify check report."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 
 from sciverify import __version__
 from sciverify.pipeline import CheckResult, run_check
-from sciverify.web.download import DownloadError, download_pdf
+from sciverify.resolve import DownloadError, ResolveError, resolve_paper_to_pdf
 
 logger = logging.getLogger(__name__)
 
@@ -36,33 +36,19 @@ _STATUS_ZH = {
     "skipped": "跳过",
 }
 
-_TRANSPARENCY_KEY_ZH = {
-    "code_link": "代码链接",
-    "data_link": "数据链接",
-    "random_seed": "随机种子",
-    "software_version": "软件版本",
-    "environment_spec": "运行环境",
-    "methods_section": "方法章节",
-}
-
 
 def _status_zh(status: Any) -> str:
     key = getattr(status, "value", str(status))
     return _STATUS_ZH.get(key, key)
 
 
-def _transparency_zh(key: str) -> str:
-    return _TRANSPARENCY_KEY_ZH.get(key, key)
-
-
 _TEMPLATES.env.filters["status_zh"] = _status_zh
-_TEMPLATES.env.filters["transparency_zh"] = _transparency_zh
 
 
 def create_app() -> FastAPI:
     app = FastAPI(
         title="SciVerify Web",
-        description="上传论文 PDF 或粘贴 URL，在浏览器中查看数字可信度检查报告（数据 · 方法 · 文内数字关系）。",
+        description="上传论文 PDF，或粘贴 DOI / 论文网页 URL，在浏览器中查看得分与数字可信度检查（数据 · 方法 · 文内数字关系）。",
         version=__version__,
     )
 
@@ -96,7 +82,7 @@ def create_app() -> FastAPI:
             )
             token = _store_result(result, source_label=_source_label(pdf_file, paper_url))
             return RedirectResponse(url=f"/report/{token}", status_code=303)
-        except DownloadError as exc:
+        except (DownloadError, ResolveError) as exc:
             return _TEMPLATES.TemplateResponse(
                 request,
                 "index.html",
@@ -157,22 +143,31 @@ async def _resolve_pdf(
     has_file = pdf_file is not None and bool(pdf_file.filename)
     url = (paper_url or "").strip()
     if has_file and url:
-        raise DownloadError("请只选择「上传 PDF」或「粘贴 URL」其中一种方式。")
+        raise ResolveError(
+            "请只选择「上传 PDF」或「粘贴 DOI / 论文链接」其中一种方式。",
+            "Use either file upload or DOI/URL paste, not both.",
+        )
     if not has_file and not url:
-        raise DownloadError("请上传 PDF 文件，或粘贴可下载的论文 PDF URL。")
+        raise ResolveError(
+            "请上传 PDF 文件，或粘贴 DOI / 论文网页 / PDF 链接。",
+            "Upload a PDF, or paste a DOI / paper webpage / PDF URL.",
+        )
 
     dest = work / "paper.pdf"
     if has_file:
         assert pdf_file is not None
         data = await pdf_file.read()
         if len(data) > 50 * 1024 * 1024:
-            raise DownloadError("上传文件过大（上限 50 MB）。")
+            raise ResolveError("上传文件过大（上限 50 MB）。", "Upload exceeds 50 MB limit.")
         if not data.startswith(b"%PDF"):
-            raise DownloadError("上传内容不是有效的 PDF（缺少 %PDF 文件头）。")
+            raise ResolveError(
+                "上传内容不是有效的 PDF（缺少 %PDF 文件头）。",
+                "Upload is not a valid PDF (missing %PDF header).",
+            )
         dest.write_bytes(data)
         return dest
 
-    return download_pdf(url, dest)
+    return resolve_paper_to_pdf(url, dest)
 
 
 def _source_label(pdf_file: UploadFile | None, paper_url: str | None) -> str:
@@ -183,18 +178,24 @@ def _source_label(pdf_file: UploadFile | None, paper_url: str | None) -> str:
 
 def _store_result(result: CheckResult, *, source_label: str) -> str:
     token = secrets.token_urlsafe(12)
-    nr = result.audit.by_key().get("number_relations")
+    by = result.audit.by_key()
+    data_mod = by.get("data")
+    method_mod = by.get("method")
+    nr = by.get("number_relations")
+    # Nested presentation: number_relations evidence under Data.
     view = {
         "title": result.paper.title or "（未提取到标题）",
         "source_label": source_label,
         "page_count": result.paper.page_count,
         "doi": result.paper.doi,
-        "transparency_score": result.transparency.score,
-        "transparency_items": result.transparency.items,
-        "transparency_missing": result.transparency.missing,
-        "transparency_recommendations": result.transparency.recommendations,
+        "score": result.scores.score,
+        "data_score": result.scores.data_score,
+        "method_score": result.scores.method_score,
+        "data_note": result.scores.data_note,
+        "method_note": result.scores.method_note,
         "audit_summary": result.audit.summary_status,
-        "audit_modules": result.audit.modules,
+        "data_module": data_mod,
+        "method_module": method_mod,
         "number_relations": nr,
         "reproduce": result.reproduce,
     }

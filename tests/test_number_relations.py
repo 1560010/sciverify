@@ -144,3 +144,39 @@ def test_module_fail_propagates_to_summary() -> None:
     audit = run_audit(paper, transparency, reproduce)
     assert audit.by_key()["number_relations"].status == AuditStatus.FAIL
     assert audit.summary_status == AuditStatus.FAIL
+
+
+def test_duplicate_table_rows_flagged() -> None:
+    text = """
+Group A   10  20  30  40
+Group B   10  20  30  40
+Group C   11  21  31  41
+"""
+    result = analyze_number_relations(text)
+    assert any(f.kind == "duplicate_row" and f.status == AuditStatus.FAIL for f in result.findings)
+
+
+def test_column_correlation_warn() -> None:
+    # Col2 = 2 * Col1 exactly across rows → near-perfect correlation.
+    text = """
+R1   1  2  9
+R2   2  4  8
+R3   3  6  7
+R4   4  8  6
+R5   5  10 5
+"""
+    result = analyze_number_relations(text)
+    assert any(f.kind == "column_correlation" and f.status == AuditStatus.WARN for f in result.findings)
+
+
+def test_impossible_share_percentage() -> None:
+    text = "The proportion of responders accounted for 150% of the cohort."
+    result = analyze_number_relations(text)
+    assert any(f.kind == "impossible_pct" and f.status == AuditStatus.FAIL for f in result.findings)
+
+
+def test_duplicated_number_pattern() -> None:
+    seq = "12.1 13.2 14.3 15.4"
+    text = f"Table values were {seq} in site A. Later we reuse {seq} for site B without change."
+    result = analyze_number_relations(text)
+    assert any(f.kind == "duplicated_pattern" for f in result.findings)
