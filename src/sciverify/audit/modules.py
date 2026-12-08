@@ -145,8 +145,12 @@ def _evidence_list(*parts: str) -> list[str]:
 # --- modules ----------------------------------------------------------------
 
 
-def audit_data(paper: PaperParse, transparency: TransparencyResult) -> ModuleResult:
-    """Data: are sources authentic-looking, complete, and accessible?"""
+def audit_data(
+    paper: PaperParse,
+    transparency: TransparencyResult,
+    number_relations: ModuleResult | None = None,
+) -> ModuleResult:
+    """Data: primarily fabrication suspicion from in-paper numbers; availability secondary."""
     blob = _paper_blob(paper)
     data_item = next((i for i in transparency.items if i.key == "data_link"), None)
     has_link = bool(paper.data_links)
@@ -161,12 +165,70 @@ def audit_data(paper: PaperParse, transparency: TransparencyResult) -> ModuleRes
         _snip(blob, _PROPRIETARY_RE) if proprietary else "",
     )
 
+    # Primary driver: 文内数字关系 / fraud-suspicion signals.
+    nr_status = number_relations.status if number_relations else None
+    if number_relations and number_relations.evidence:
+        for line in number_relations.evidence[:6]:
+            evidence.append(f"数字关系: {line}")
+
+    if nr_status == AuditStatus.FAIL:
+        return ModuleResult(
+            key="data",
+            title="数据",
+            status=AuditStatus.FAIL,
+            rationale=(
+                "文内数字关系发现不一致或造假嫌疑信号（重复行/不可能比例/算术矛盾等）；"
+                "数据得分以下调为主。"
+            ),
+            evidence=evidence,
+        )
+    if nr_status == AuditStatus.WARN:
+        # Soft availability still mentioned but does not override numeric suspicion.
+        avail = ""
+        if proprietary and not has_link:
+            avail = " 另：数据疑似专有且无公开链接。"
+        elif not mentions_data and not has_link:
+            avail = " 另：未见数据可用性声明。"
+        return ModuleResult(
+            key="data",
+            title="数据",
+            status=AuditStatus.WARN,
+            rationale=(
+                "文内数字存在可疑模式（相关/重复/过圆整等），需人工复核造假风险。" + avail
+            ),
+            evidence=evidence,
+        )
+
+    # Fallback when numeric checks passed or were skipped: light availability heuristics.
+    if nr_status == AuditStatus.PASS:
+        if proprietary and not has_link:
+            return ModuleResult(
+                key="data",
+                title="数据",
+                status=AuditStatus.WARN,
+                rationale=(
+                    "数字关系未见硬性矛盾，但数据疑似专有/未公开；可用性偏弱。"
+                ),
+                evidence=evidence,
+            )
+        return ModuleResult(
+            key="data",
+            title="数据",
+            status=AuditStatus.PASS,
+            rationale=(
+                "文内数字关系未见明显造假嫌疑"
+                + ("; public data URL present." if has_link and has_host else "。")
+            ),
+            evidence=evidence,
+        )
+
+    # NR skipped / absent — availability-only path (legacy soft signals).
     if has_link and has_host and not proprietary:
         return ModuleResult(
             key="data",
             title="数据",
             status=AuditStatus.PASS,
-            rationale="Public archive/data URL found; no proprietary-withholding language detected.",
+            rationale="Public archive/data URL found; numeric fraud checks skipped or thin.",
             evidence=evidence,
         )
     if proprietary and not has_link:
@@ -197,8 +259,10 @@ def audit_data(paper: PaperParse, transparency: TransparencyResult) -> ModuleRes
         return ModuleResult(
             key="data",
             title="数据",
-            status=AuditStatus.FAIL,
-            rationale="No data availability statement or dataset link detected.",
+            status=AuditStatus.WARN,
+            rationale=(
+                "数字检查信号不足，且未见数据可用性声明；无法确认数据可信度。"
+            ),
             evidence=evidence,
         )
     return ModuleResult(

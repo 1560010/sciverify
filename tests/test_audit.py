@@ -76,8 +76,23 @@ def test_run_audit_low_transparency_flags_data() -> None:
     reproduce = ReproduceResult(attempted=False, success=False, backend="skipped")
     audit = run_audit(paper, transparency, reproduce)
     by = audit.by_key()
-    assert by["data"].status == AuditStatus.FAIL
+    # Data is driven mainly by number-relation fraud signals; thin/low papers
+    # without hard numeric fails land as warn (not a transparency checklist).
+    assert by["data"].status in {AuditStatus.WARN, AuditStatus.FAIL}
     assert set(by) == {"data", "method", "number_relations"}
+
+
+def test_data_module_follows_number_relation_failures() -> None:
+    paper = PaperParse(
+        title="Fabricated-looking",
+        full_text="We claim 10 + 10 = 50 and accuracy share was 150%.",
+        data_links=["https://zenodo.org/record/1"],
+    )
+    transparency = check_transparency(paper)
+    audit = run_audit(paper, transparency, ReproduceResult(attempted=False, success=False, backend="skipped"))
+    by = audit.by_key()
+    assert by["number_relations"].status == AuditStatus.FAIL
+    assert by["data"].status == AuditStatus.FAIL
 
 
 def test_optional_modules_still_callable() -> None:
@@ -148,17 +163,23 @@ def test_results_pass_with_artifacts(tmp_path: Path) -> None:
 
 
 def test_audit_in_markdown_and_json_shape() -> None:
+    from sciverify.scoring import compute_scores
+
     paper = parse_pdf(FIXTURE)
     transparency = check_transparency(paper)
     reproduce = ReproduceResult(attempted=False, success=False, backend="skipped", notes=["n/a"])
     audit = run_audit(paper, transparency, reproduce)
-    md = render_markdown_report(paper, transparency, reproduce, pdf_path=FIXTURE, audit=audit)
-    assert "## Audit" in md
+    scores = compute_scores(audit)
+    md = render_markdown_report(
+        paper, transparency, reproduce, pdf_path=FIXTURE, audit=audit, scores=scores
+    )
+    assert "Score (得分)" in md
     assert "| Module | Status | Rationale | Evidence |" in md
     assert "数据" in md and "方法" in md and "文内数字关系" in md
     assert "Robustness" not in md
     assert "Code reproduce" not in md
     assert "Conclusion" not in md
+    assert "Transparency score" not in md
 
     payload = audit.to_dict()
     assert payload["summary_status"] in {"pass", "warn", "fail", "skipped"}

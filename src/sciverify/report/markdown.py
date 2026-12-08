@@ -13,6 +13,7 @@ from sciverify.audit.types import AuditReport
 from sciverify.evidence.transparency import TransparencyResult
 from sciverify.parser.pdf_parser import PaperParse
 from sciverify.reproduce.runner import ReproduceResult
+from sciverify.scoring import CheckScore
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,7 @@ def render_markdown_report(
     *,
     pdf_path: str | Path,
     audit: AuditReport | None = None,
+    scores: CheckScore | None = None,
     extra: dict[str, Any] | None = None,
 ) -> str:
     """Fill the Markdown template and return the report string."""
@@ -43,6 +45,7 @@ def render_markdown_report(
         "transparency": transparency,
         "reproduce": reproduce,
         "audit": audit,
+        "scores": scores,
         "extra": extra or {},
     }
     report = template.render(**context)

@@ -3,7 +3,7 @@
 {% block content %}
 <section class="hero-tool">
   <h1>检查一篇论文</h1>
-  <p class="lead">上传 PDF，或粘贴可直接下载的论文 URL。系统会运行透明度评分，以及以数字为核心的三项审计：数据、方法、文内数字关系。</p>
+  <p class="lead">上传 PDF，或粘贴 DOI / 论文网页链接。系统以<strong>数据得分</strong>为主（文内数字造假嫌疑），并检查方法章节是否合理。</p>
 </section>
 
 {% if error %}
@@ -22,11 +22,17 @@
   <p class="or">或</p>
 
   <fieldset>
-    <legend>方式二：粘贴 PDF URL</legend>
+    <legend>方式二：DOI 或论文链接</legend>
     <label>
-      论文 PDF 链接
-      <input type="url" name="paper_url" placeholder="https://arxiv.org/pdf/1706.03762.pdf" />
+      DOI / 论文网页 / PDF URL
+      <input
+        type="text"
+        name="paper_url"
+        placeholder="10.48550/arXiv.1706.03762 或 https://doi.org/... 或出版商页面"
+        autocomplete="off"
+      />
     </label>
+    <p class="hint">支持裸 DOI、https://doi.org/...、arXiv / 出版商页面；将尽力解析为 PDF。付费墙论文可能无法获取。</p>
   </fieldset>
 
   <fieldset class="optional">
@@ -38,6 +44,6 @@
   </fieldset>
 
   <button type="submit" class="primary">开始检查</button>
-  <p class="hint">仅会下载公开 http/https PDF；内网地址会被拒绝。单次文件上限 50 MB。</p>
+  <p class="hint">仅访问公开 http/https；内网地址会被拒绝。单次文件上限 50 MB。</p>
 </form>
 {% endblock %}

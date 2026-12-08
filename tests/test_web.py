@@ -6,8 +6,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from sciverify.resolve import DownloadError, validate_paper_url
 from sciverify.web.app import create_app
-from sciverify.web.download import DownloadError, validate_paper_url
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sample_paper.pdf"
 
@@ -26,7 +26,9 @@ def test_index_page_chinese() -> None:
     assert resp.status_code == 200
     assert "上传" in resp.text
     assert "SciVerify" in resp.text
-    assert "文内数字关系" in resp.text
+    assert "DOI" in resp.text
+    assert "文内数字关系" in resp.text or "数据得分" in resp.text
+    assert "透明度" not in resp.text
     assert "六项" not in resp.text
 
 
@@ -45,20 +47,20 @@ def test_upload_pdf_shows_report_and_markdown_download() -> None:
 
     page = client.get(loc)
     assert page.status_code == 200
-    assert "透明度得分" in page.text
-    assert "数字可信度审计" in page.text
+    assert "得分" in page.text
+    assert "透明度" not in page.text
     assert "数据" in page.text
     assert "方法" in page.text
     assert "文内数字关系" in page.text
-    assert "Results" not in page.text
     assert "Robustness" not in page.text
-    assert "Code reproduce" not in page.text
+    assert "数字可信度审计" not in page.text  # old six-module framing removed
 
     token = loc.rsplit("/", 1)[-1]
     md = client.get(f"/report/{token}/download.md")
     assert md.status_code == 200
-    assert "Transparency score" in md.text
-    assert "## Audit" in md.text
+    assert "Score (得分)" in md.text
+    assert "Transparency score" not in md.text
+    assert "数据" in md.text
 
 
 def test_check_requires_input() -> None:
