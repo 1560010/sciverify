@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}SciVerify · 报告 · {{ title }}{% endblock %}
+{% block content %}
+<section class="result-head">
+  <p class="eyebrow">检查报告</p>
+  <h1>{{ title }}</h1>
+  <ul class="meta">
+    <li>来源：{{ source_label }}</li>
+    <li>页数：{{ page_count }}</li>
+    {% if doi %}<li>DOI：{{ doi }}</li>{% endif %}
+  </ul>
+  <div class="actions">
+    <a class="primary" href="/report/{{ token }}/download.md">下载 Markdown 报告</a>
+    <a class="ghost" href="/">再检查一篇</a>
+  </div>
+</section>
+
+<section class="panel score-panel">
+  <h2>透明度得分</h2>
+  <p class="score"><span class="num">{{ transparency_score }}</span><span class="den">/ 100</span></p>
+  <table>
+    <thead>
+      <tr><th>检查项</th><th>是否具备</th><th>证据</th></tr>
+    </thead>
+    <tbody>
+      {% for item in transparency_items %}
+      <tr>
+        <td>{{ item.key | transparency_zh }}</td>
+        <td>{% if item.present %}是{% else %}否{% endif %}</td>
+        <td class="muted">{{ item.evidence or "—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if transparency_missing %}
+  <h3>缺失项</h3>
+  <ul>
+    {% for m in transparency_missing %}
+    <li><code>{{ m }}</code></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>合理性审计</h2>
+  <p class="summary">总体状态：
+    <span class="badge badge-{{ audit_summary }}">{{ audit_summary | status_zh }}</span>
+  </p>
+  <table>
+    <thead>
+      <tr><th>模块</th><th>状态</th><th>说明</th></tr>
+    </thead>
+    <tbody>
+      {% for m in audit_modules %}
+      <tr>
+        <td>{{ m.title }}</td>
+        <td><span class="badge badge-{{ m.status }}">{{ m.status | status_zh }}</span></td>
+        <td>{{ m.rationale }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>文内数字关系</h2>
+  {% if number_relations %}
+  <p class="summary">
+    状态：
+    <span class="badge badge-{{ number_relations.status }}">{{ number_relations.status | status_zh }}</span>
+  </p>
+  <p>{{ number_relations.rationale }}</p>
+  {% if number_relations.evidence %}
+  <h3>证据摘要</h3>
+  <ul class="evidence">
+    {% for e in number_relations.evidence[:8] %}
+    <li>{{ e }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% else %}
+  <p class="muted">本次报告未包含文内数字关系模块。</p>
+  {% endif %}
+</section>
+
+{% if reproduce and reproduce.attempted %}
+<section class="panel">
+  <h2>代码复现</h2>
+  <ul class="meta">
+    <li>成功：{% if reproduce.success %}是{% else %}否{% endif %}</li>
+    <li>后端：{{ reproduce.backend or "—" }}</li>
+    {% if reproduce.repo_url %}<li>仓库：{{ reproduce.repo_url }}</li>{% endif %}
+    {% if reproduce.error %}<li>错误：{{ reproduce.error }}</li>{% endif %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

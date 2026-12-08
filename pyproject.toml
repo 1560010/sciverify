@@ -14,6 +14,10 @@ dependencies = [
   "pymupdf>=1.24",
   "jinja2>=3.1",
   "click>=8.1",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "httpx>=0.27",
+  "python-multipart>=0.0.9",
 ]
 
 [project.optional-dependencies]
@@ -21,12 +25,17 @@ dev = ["pytest>=8.0"]
 
 [project.scripts]
 sciverify = "sciverify.cli:main"
+sciverify-web = "sciverify.web.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-sciverify = ["report/templates/*.md.j2"]
+sciverify = [
+  "report/templates/*.md.j2",
+  "web/templates/*.html",
+  "web/static/*",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

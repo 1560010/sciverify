@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import sys
 from pathlib import Path
@@ -10,11 +9,7 @@ from pathlib import Path
 import click
 
 from sciverify import __version__
-from sciverify.audit import run_audit
-from sciverify.evidence import check_transparency
-from sciverify.parser import parse_pdf
-from sciverify.report.markdown import render_markdown_report, write_report
-from sciverify.reproduce import reproduce_repo
+from sciverify.pipeline import run_check
 
 LOG_FORMAT = "%(asctime)s %(levelname)s [%(name)s] %(message)s"
 
@@ -53,45 +48,26 @@ def check_cmd(
 ) -> None:
     """Parse PDF, score transparency, audit reasonableness, optionally reproduce, write a report."""
     _setup_logging(verbose)
-    log = logging.getLogger("sciverify.cli")
 
-    log.info("Starting check on %s", pdf)
-    paper = parse_pdf(pdf)
-    transparency = check_transparency(paper)
-
-    # Only auto-run when user passed --repo. PDF code links are reported but not executed.
-    effective_repo = repo_url
-    if effective_repo:
-        log.info("Reproduce target from --repo: %s", effective_repo)
-    elif paper.code_links:
-        log.info("Code link(s) found in PDF (not auto-run): %s", ", ".join(paper.code_links[:3]))
-
-    reproduce = reproduce_repo(effective_repo, timeout=timeout)
-    audit = run_audit(paper, transparency, reproduce)
-
-    report = render_markdown_report(paper, transparency, reproduce, pdf_path=pdf, audit=audit)
     destination = out_path or pdf.with_suffix(pdf.suffix + ".sciverify.md")
-    write_report(report, destination)
+    result = run_check(
+        pdf,
+        repo_url=repo_url,
+        out_path=destination,
+        json_out=json_out,
+        timeout=timeout,
+    )
 
-    if json_out:
-        payload = {
-            "paper": paper.to_dict(),
-            "transparency": transparency.to_dict(),
-            "reproduce": reproduce.to_dict(),
-            "audit": audit.to_dict(),
-            "report_path": str(destination),
-        }
-        json_out.parent.mkdir(parents=True, exist_ok=True)
-        json_out.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-        log.info("Wrote JSON to %s", json_out)
-
-    click.echo(f"Transparency score: {transparency.score}/100")
-    click.echo(f"Audit summary: {audit.summary_status}")
-    click.echo(f"Reproduce: attempted={reproduce.attempted} success={reproduce.success} backend={reproduce.backend}")
+    click.echo(f"Transparency score: {result.transparency.score}/100")
+    click.echo(f"Audit summary: {result.audit.summary_status}")
+    click.echo(
+        f"Reproduce: attempted={result.reproduce.attempted} "
+        f"success={result.reproduce.success} backend={result.reproduce.backend}"
+    )
     click.echo(f"Report: {destination}")
 
     # Non-zero only when user explicitly asked to reproduce and clone failed.
-    if repo_url and reproduce.attempted and reproduce.error == "git clone failed":
+    if repo_url and result.reproduce.attempted and result.reproduce.error == "git clone failed":
         sys.exit(2)
 
 

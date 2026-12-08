@@ -14,5 +14,6 @@ venv/
 *.sciverify.json
 .sciverify-venv/
 examples/papers/pdfs/
+.sciverify-web-uploads/
 .DS_Store
 Thumbs.db

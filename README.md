@@ -1,6 +1,6 @@
 # SciVerify
 
-Open-source CLI that turns a scientific paper PDF (optional code repo URL) into an explainable credibility / reproducibility report.
+Open-source CLI **and browser UI** that turns a scientific paper PDF (optional code repo URL) into an explainable credibility / reproducibility report.
 
 MVP focus: **method transparency**, whether a linked repo can be cloned and run, whether the evidence chain looks complete, a **six-module reasonableness audit** (Data, Method, Code reproduce, Results, Conclusion, Robustness), and **文内数字关系** (internal numeric consistency — ratios, sums, percentages, R²/β/p clusters — without external reference data). Heuristics only — no API keys required for the default path.
 
@@ -13,10 +13,34 @@ python -m pip install -e ".[dev]"
 
 Requires **Python 3.11+**. Docker is preferred for reproduce when the CLI and daemon are available; otherwise SciVerify falls back to `subprocess` + a throwaway venv (with a clear log line when Docker is skipped).
 
-## Usage
+## Web UI (browser)
+
+Upload a PDF or paste a paper PDF URL, then view transparency score, audit table, and 文内数字关系 in the browser (Markdown download included). Chinese labels by default.
 
 ```bash
-# 1) Parse + transparency report only
+# either entrypoint
+uvicorn sciverify.web.app:app --host 127.0.0.1 --port 8000
+
+# or
+python -m sciverify.web
+# same as: sciverify-web
+```
+
+Open http://127.0.0.1:8000 .
+
+Optional Docker image for the web service only:
+
+```bash
+docker build -f docker/web.Dockerfile -t sciverify-web .
+docker run --rm -p 8000:8000 sciverify-web
+```
+
+Durable public hosting is not bundled: deploy the FastAPI app yourself (or keep using local `uvicorn`). Temporary Cursor/Grok Build app hosting is aimed at static/frontend apps, so this Python service is best run locally or on your own host.
+
+## CLI usage
+
+```bash
+# 1) Parse + transparency + audit report
 sciverify check examples/sample_paper.pdf
 
 # 2) Also clone/run a code repo
@@ -43,7 +67,8 @@ More detail: [`examples/README.md`](examples/README.md).
 2. **Transparency check** → code / data / seed / software version / environment declarations  
 3. **Reproduce** (optional `--repo`) → `git clone`, then Docker when usable (repo `Dockerfile`, else `docker/` sandbox image), else venv + guessed entrypoint (`main.py`, `demo.py`, …)  
 4. **Reasonableness audit** → six modules (Data / Method / Code reproduce / Results / Conclusion / Robustness) plus **文内数字关系** (internal number relations; no external ground truth), each `pass` / `warn` / `fail` / `skipped` with a short rationale; shown as an **Audit** section in the Markdown report (and in `--json-out`)  
-5. **Markdown report** (+ optional JSON)
+5. **Markdown report** (+ optional JSON)  
+6. **Web UI** → same pipeline via FastAPI (`sciverify.pipeline.run_check`)
 
 ## Docker reproduce
 
@@ -66,12 +91,12 @@ No API keys are required. Docker-dependent cases skip cleanly when Docker is not
 ## Layout
 
 ```
-src/sciverify/{parser,evidence,audit,reproduce,report,llm,cli.py}
+src/sciverify/{parser,evidence,audit,reproduce,report,llm,pipeline.py,cli.py,web/}
 examples/          # fixtures, sample repo, public-paper catalog + fetch helper
 tests/
-docker/            # sandbox image used when the target repo has no Dockerfile
+docker/            # reproduce sandbox + optional web.Dockerfile
 ```
 
 ## Status
 
-Post-MVP: end-to-end `sciverify check`, documented paper examples, a usable Docker→venv reproduce path, a heuristic six-module Audit section, and internal number-relation checks (文内数字关系) that do not require external datasets. LLM client remains stubbed; external numeric ground-truth comparison is intentionally out of scope for the default path.
+Post-MVP: end-to-end `sciverify check`, browser upload UI, documented paper examples, a usable Docker→venv reproduce path, a heuristic six-module Audit section, and internal number-relation checks (文内数字关系) that do not require external datasets. LLM client remains stubbed; external numeric ground-truth comparison is intentionally out of scope for the default path.
