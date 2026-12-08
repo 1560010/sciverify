@@ -126,11 +126,9 @@ def test_audit_module_on_paper_and_report_label() -> None:
     assert mod.status == AuditStatus.PASS
     assert mod.evidence
 
-    transparency = check_transparency(paper)
-    reproduce = ReproduceResult(attempted=False, success=False, backend="skipped")
-    audit = run_audit(paper, transparency, reproduce)
+    audit = run_audit(paper)
     assert audit.by_key()["number_relations"].status == AuditStatus.PASS
-    md = render_markdown_report(paper, transparency, reproduce, pdf_path="x.pdf", audit=audit)
+    md = render_markdown_report(paper, pdf_path="x.pdf", audit=audit)
     assert "文内数字关系" in md
 
 

@@ -1,16 +1,14 @@
 {% extends "base.html" %}
-{% block title %}SciVerify · 报告 · {{ title }}{% endblock %}
+{% block title %}SciVerify · 结果 · {{ title }}{% endblock %}
 {% block content %}
 <section class="result-head">
-  <p class="eyebrow">检查报告</p>
   <h1>{{ title }}</h1>
   <ul class="meta">
     <li>来源：{{ source_label }}</li>
     <li>页数：{{ page_count }}</li>
-    {% if doi %}<li>DOI：{{ doi }}</li>{% endif %}
   </ul>
   <div class="actions">
-    <a class="primary" href="/report/{{ token }}/download.md">下载 Markdown 报告</a>
+    <a class="primary" href="/report/{{ token }}/download.md">下载 Markdown</a>
     <a class="ghost" href="/">再检查一篇</a>
   </div>
 </section>
@@ -18,83 +16,30 @@
 <section class="panel score-panel">
   <h2>得分</h2>
   <p class="score"><span class="num">{{ score }}</span><span class="den">/ 100</span></p>
-  <p class="summary">{{ data_note }}</p>
-  <ul class="meta">
-    <li>数据得分：{{ data_score }} / 100（主得分）</li>
-    <li>方法子分：{{ method_score }} / 100（不覆盖数据得分）</li>
-  </ul>
+  <p class="summary">{{ score_note }}</p>
 </section>
 
 <section class="panel">
-  <h2>数据</h2>
-  {% if data_module %}
-  <p class="summary">
-    状态：
-    <span class="badge badge-{{ data_module.status }}">{{ data_module.status | status_zh }}</span>
-  </p>
-  <p>{{ data_module.rationale }}</p>
-  {% if data_module.evidence %}
-  <h3>证据</h3>
-  <ul class="evidence">
-    {% for e in data_module.evidence[:8] %}
-    <li>{{ e }}</li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-  {% else %}
-  <p class="muted">无数据模块结果。</p>
-  {% endif %}
-
-  <h3>文内数字关系（计入数据得分）</h3>
+  <h2>文内数字关系</h2>
   {% if number_relations %}
   <p class="summary">
     状态：
     <span class="badge badge-{{ number_relations.status }}">{{ number_relations.status | status_zh }}</span>
   </p>
   <p>{{ number_relations.rationale }}</p>
-  {% if number_relations.evidence %}
+  {% else %}
+  <p class="muted">未生成文内数字关系结果。</p>
+  {% endif %}
+
+  {% if findings %}
+  <h3>发现的关系 / 问题</h3>
   <ul class="evidence">
-    {% for e in number_relations.evidence[:8] %}
-    <li>{{ e }}</li>
+    {% for f in findings %}
+    <li class="finding-{{ f.status }}">{{ f.text }}</li>
     {% endfor %}
   </ul>
-  {% endif %}
   {% else %}
-  <p class="muted">本次报告未包含文内数字关系模块。</p>
+  <p class="muted">未提取到可检查的数字关系。</p>
   {% endif %}
 </section>
-
-<section class="panel">
-  <h2>方法</h2>
-  {% if method_module %}
-  <p class="summary">
-    状态：
-    <span class="badge badge-{{ method_module.status }}">{{ method_module.status | status_zh }}</span>
-    · 子分 {{ method_score }} / 100
-  </p>
-  <p>{{ method_module.rationale }}</p>
-  <p class="muted">{{ method_note }}</p>
-  {% if method_module.evidence %}
-  <ul class="evidence">
-    {% for e in method_module.evidence[:6] %}
-    <li>{{ e }}</li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-  {% else %}
-  <p class="muted">无方法模块结果。</p>
-  {% endif %}
-</section>
-
-{% if reproduce and reproduce.attempted %}
-<section class="panel">
-  <h2>代码复现（可选）</h2>
-  <ul class="meta">
-    <li>成功：{% if reproduce.success %}是{% else %}否{% endif %}</li>
-    <li>后端：{{ reproduce.backend or "—" }}</li>
-    {% if reproduce.repo_url %}<li>仓库：{{ reproduce.repo_url }}</li>{% endif %}
-    {% if reproduce.error %}<li>错误：{{ reproduce.error }}</li>{% endif %}
-  </ul>
-</section>
-{% endif %}
 {% endblock %}

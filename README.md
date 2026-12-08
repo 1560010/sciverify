@@ -1,65 +1,39 @@
 # SciVerify
 
-Open-source CLI **and browser UI** that turns a scientific paper PDF (or DOI / paper webpage URL) into an explainable credibility report.
+上传一篇科学论文 PDF，检查**文内数字关系**是否一致或可疑（比率、差值、表格列相关、重复模式等）。
 
-MVP focus: a **data-first score (得分)** driven mainly by **文内数字关系** / fabrication-suspicion heuristics in tables and numbers, plus a **方法** reasonableness check. Default `sciverify check` / web reports surface **数据**, **方法**, and **文内数字关系** only (Results / Conclusion / Robustness / Code reproduce stay off the default path). Heuristics only — no paid API keys required.
+默认路径只做这一件事：解析 PDF → 跑 `number_relations` 启发式 → 给出得分与问题列表。
 
 ## Install
 
 ```bash
-cd sciverify   # or your clone path
+cd sciverify
 python -m pip install -e ".[dev]"
 ```
 
-Requires **Python 3.11+**. Docker is preferred for optional `--repo` reproduce when the CLI and daemon are available; otherwise SciVerify falls back to `subprocess` + a throwaway venv.
+Requires **Python 3.11+**.
 
-## Web UI (browser)
-
-Upload a PDF **or** paste a DOI / publisher page / PDF URL, then view **得分**, 数据 / 方法, and 文内数字关系 in the browser (Markdown download included). Chinese labels by default.
+## Web UI
 
 ```bash
 uvicorn sciverify.web.app:app --host 127.0.0.1 --port 8000
 # or: python -m sciverify.web
 ```
 
-Open http://127.0.0.1:8000 .
+Open http://127.0.0.1:8000/ ，上传 PDF，查看得分与发现的关系/问题。
 
-## CLI usage
+## CLI
 
 ```bash
-# Local PDF
-sciverify check examples/sample_paper.pdf
-
-# DOI or paper URL (best-effort resolve → PDF)
-sciverify check '10.48550/arXiv.1706.03762'
-sciverify check 'https://doi.org/10.48550/arXiv.1706.03762'
-sciverify check 'https://arxiv.org/abs/1706.03762'
-
-# Optional reproduce + outputs
-sciverify check examples/sample_paper.pdf --repo https://github.com/OWNER/REPO \
-  --out report.md --json-out report.json -v
+sciverify check paper.pdf
+sciverify check paper.pdf --out report.md --json-out report.json -v
 ```
-
-## DOI / URL → PDF resolution (limitations)
-
-SciVerify tries, in order: direct PDF download → Unpaywall open-access PDF (free) → doi.org / landing-page `citation_pdf_url` and obvious `.pdf` links → known shortcuts (e.g. arXiv abs→pdf).
-
-| Limitation | Notes |
-|------------|--------|
-| Paywalls | Many publisher HTML pages have no free PDF; resolution fails with a clear 中/EN error. |
-| Unpaywall | Uses the free API; set `SCIVERIFY_UNPAYWALL_EMAIL` to your contact email (polite use). Only helps for OA works. |
-| HTML scrape | Misses sites without meta PDF tags or obvious links. |
-| SSRF guard | Blocks localhost / private IPs. |
-
-No paid DOI→PDF API key is required for the default path.
 
 ## What it does
 
-1. **Resolve input** → local PDF (upload, path, DOI, or webpage URL)  
-2. **Parse PDF** (PyMuPDF) → title, methods excerpt, claims, links  
-3. **Audit (default)** → **数据** (fabrication / number suspicion; drives **得分**), **方法** (reasonableness), **文内数字关系** (evidence feeding data)  
-4. **Markdown / JSON report** (+ optional `--repo` reproduce)  
-5. **Web UI** → same pipeline via FastAPI
+1. 解析 PDF 文本与表格样数字  
+2. 检查文内数字关系（比率、差值、列相关、重复行/模式、不可能百分比等）  
+3. 输出得分 + 关系/问题列表（Markdown / JSON / 网页）
 
 ## Tests
 
@@ -67,13 +41,6 @@ No paid DOI→PDF API key is required for the default path.
 pytest -q
 ```
 
-## Layout
-
-```
-src/sciverify/{parser,evidence,audit,reproduce,report,resolve,scoring,pipeline,cli,web}/
-examples/   tests/   docker/
-```
-
 ## Status
 
-Default path is numbers-focused: headline **得分 ≈ data score**, not a transparency checklist. LLM client remains stubbed; external numeric ground truth is out of scope.
+v1 cut：仅本地 PDF 上传/路径；无透明度分、无方法/数据模块 UI、无 DOI 解析、无代码复现。

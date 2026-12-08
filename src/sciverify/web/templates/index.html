@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}SciVerify · 上传论文{% endblock %}
+{% block title %}SciVerify · 上传 PDF{% endblock %}
 {% block content %}
 <section class="hero-tool">
-  <h1>检查一篇论文</h1>
-  <p class="lead">上传 PDF，或粘贴 DOI / 论文网页链接。系统以<strong>数据得分</strong>为主（文内数字造假嫌疑），并检查方法章节是否合理。</p>
+  <h1>SciVerify</h1>
+  <p class="lead">上传论文 PDF，检查文内数字关系（比率、差值、表格列相关、重复模式等）是否一致或可疑。</p>
 </section>
 
 {% if error %}
@@ -11,39 +11,11 @@
 {% endif %}
 
 <form class="check-form" action="/check" method="post" enctype="multipart/form-data">
-  <fieldset>
-    <legend>方式一：上传 PDF</legend>
-    <label class="file-label">
-      <span>选择 PDF 文件</span>
-      <input type="file" name="pdf_file" accept="application/pdf,.pdf" />
-    </label>
-  </fieldset>
-
-  <p class="or">或</p>
-
-  <fieldset>
-    <legend>方式二：DOI 或论文链接</legend>
-    <label>
-      DOI / 论文网页 / PDF URL
-      <input
-        type="text"
-        name="paper_url"
-        placeholder="10.48550/arXiv.1706.03762 或 https://doi.org/... 或出版商页面"
-        autocomplete="off"
-      />
-    </label>
-    <p class="hint">支持裸 DOI、https://doi.org/...、arXiv / 出版商页面；将尽力解析为 PDF。付费墙论文可能无法获取。</p>
-  </fieldset>
-
-  <fieldset class="optional">
-    <legend>可选：代码仓库复现</legend>
-    <label>
-      Git 仓库 URL（留空则跳过复现运行）
-      <input type="url" name="repo_url" placeholder="https://github.com/OWNER/REPO" />
-    </label>
-  </fieldset>
-
+  <label class="file-label">
+    <span>选择 PDF 文件</span>
+    <input type="file" name="pdf_file" accept="application/pdf,.pdf" required />
+  </label>
   <button type="submit" class="primary">开始检查</button>
-  <p class="hint">仅访问公开 http/https；内网地址会被拒绝。单次文件上限 50 MB。</p>
+  <p class="hint">单次文件上限 50 MB。</p>
 </form>
 {% endblock %}

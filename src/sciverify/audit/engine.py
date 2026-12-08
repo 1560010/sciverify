@@ -1,56 +1,42 @@
-"""Orchestrate the default numbers-focused reasonableness audit.
+"""Orchestrate the default number-relations audit.
 
-Default modules: 数据 (Data), 方法 (Method), 文内数字关系 (number_relations).
-Results / Conclusion / Robustness / Code reproduce stay implemented but are
-not run on the default `sciverify check` / web path unless opted in later.
-
-Headline score (得分) is computed separately and is driven mainly by Data /
-number-relation fraud signals.
+Default path runs only 文内数字关系 (number_relations). Other modules remain
+importable but are not called from `sciverify check` / the web UI.
 """
 
 from __future__ import annotations
 
 import logging
+from typing import Any
 
-from sciverify.audit.modules import audit_data, audit_method
 from sciverify.audit.number_relations import audit_number_relations
 from sciverify.audit.types import AuditReport, aggregate_status
-from sciverify.evidence.transparency import TransparencyResult
 from sciverify.parser.pdf_parser import PaperParse
-from sciverify.reproduce.runner import ReproduceResult
 
 logger = logging.getLogger(__name__)
 
-# Default audit keys for the numbers-focused path (stable order).
-DEFAULT_AUDIT_KEYS = ("data", "method", "number_relations")
+# Default audit keys for the minimal number-check path (stable order).
+DEFAULT_AUDIT_KEYS = ("number_relations",)
 
 
 def run_audit(
     paper: PaperParse,
-    transparency: TransparencyResult,
-    reproduce: ReproduceResult | None = None,
+    transparency: Any = None,
+    reproduce: Any = None,
 ) -> AuditReport:
-    """Run the default heuristic audit modules and aggregate a summary status.
+    """Run the number-relations module only.
 
-    ``reproduce`` is accepted for API compatibility with the check pipeline but
-    is unused on the default numbers-focused path (no Code reproduce / Results
-    modules). Data status is informed by 文内数字关系 findings.
+    ``transparency`` / ``reproduce`` are accepted for API compatibility with
+    older callers but are unused on the default path.
     """
-    del reproduce  # unused on default path; kept for caller compatibility
+    del transparency, reproduce
     number_relations = audit_number_relations(paper)
-    modules = [
-        audit_data(paper, transparency, number_relations=number_relations),
-        audit_method(paper, transparency),
-        number_relations,
-    ]
+    modules = [number_relations]
     summary = aggregate_status(modules)
     notes = [
-        "启发式 MVP — 默认仅跑数字相关路径（数据 / 方法 / 文内数字关系）。",
-        "Headline 得分 mainly reflects data / number-fraud suspicion (not transparency).",
+        "启发式 MVP — 默认仅检查文内数字关系（比率 / 差值 / 表格列相关 / 重复模式等）。",
         "Statuses: pass / warn / fail / skipped.",
-        "文内数字关系 checks internal ratios/sums/%/R²–β–p and fabrication heuristics "
-        "(duplicate rows, column correlation, impossible %); no external ground truth.",
-        "非默认模块（结果 / 结论 / 稳健性 / 代码复现）未纳入本次报告。",
+        "无外部真值；仅检查论文内部数字一致性与可疑模式。",
     ]
     report = AuditReport(modules=modules, summary_status=summary, notes=notes)
     logger.info(

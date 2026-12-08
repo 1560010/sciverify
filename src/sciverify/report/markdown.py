@@ -1,4 +1,4 @@
-"""Render a Markdown credibility/reproducibility report via Jinja2."""
+"""Render a Markdown number-relations report via Jinja2."""
 
 from __future__ import annotations
 
@@ -10,9 +10,7 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from sciverify.audit.types import AuditReport
-from sciverify.evidence.transparency import TransparencyResult
 from sciverify.parser.pdf_parser import PaperParse
-from sciverify.reproduce.runner import ReproduceResult
 from sciverify.scoring import CheckScore
 
 logger = logging.getLogger(__name__)
@@ -22,15 +20,17 @@ _TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 def render_markdown_report(
     paper: PaperParse,
-    transparency: TransparencyResult,
-    reproduce: ReproduceResult,
     *,
     pdf_path: str | Path,
     audit: AuditReport | None = None,
     scores: CheckScore | None = None,
+    # Legacy kwargs ignored on the minimal path.
+    transparency: Any = None,
+    reproduce: Any = None,
     extra: dict[str, Any] | None = None,
 ) -> str:
     """Fill the Markdown template and return the report string."""
+    del transparency, reproduce
     env = Environment(
         loader=FileSystemLoader(str(_TEMPLATE_DIR)),
         autoescape=select_autoescape(enabled_extensions=()),
@@ -42,8 +42,6 @@ def render_markdown_report(
         "generated_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
         "pdf_path": str(pdf_path),
         "paper": paper,
-        "transparency": transparency,
-        "reproduce": reproduce,
         "audit": audit,
         "scores": scores,
         "extra": extra or {},
