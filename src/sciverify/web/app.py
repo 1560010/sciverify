@@ -1,4 +1,4 @@
-"""FastAPI web UI: upload PDF or paste DOI/URL → SciVerify check report."""
+"""FastAPI web UI: upload PDF → 文内数字关系 score + findings."""
 
 from __future__ import annotations
 
@@ -10,14 +10,13 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from sciverify import __version__
 from sciverify.pipeline import CheckResult, run_check
-from sciverify.resolve import DownloadError, ResolveError, resolve_paper_to_pdf
 
 logger = logging.getLogger(__name__)
 
@@ -47,8 +46,8 @@ _TEMPLATES.env.filters["status_zh"] = _status_zh
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="SciVerify Web",
-        description="上传论文 PDF，或粘贴 DOI / 论文网页 URL，在浏览器中查看得分与数字可信度检查（数据 · 方法 · 文内数字关系）。",
+        title="SciVerify",
+        description="上传论文 PDF，检查文内数字关系是否一致或可疑。",
         version=__version__,
     )
 
@@ -67,22 +66,14 @@ def create_app() -> FastAPI:
     async def check(
         request: Request,
         pdf_file: UploadFile | None = File(None),
-        paper_url: str | None = Form(None),
-        repo_url: str | None = Form(None),
     ) -> Response:
         work = Path(tempfile.mkdtemp(prefix="sciverify-web-"))
         try:
-            pdf_path = await _resolve_pdf(work, pdf_file, paper_url)
-            repo = (repo_url or "").strip() or None
-            result = run_check(
-                pdf_path,
-                repo_url=repo,
-                attempt_reproduce=True,
-                timeout=180,
-            )
-            token = _store_result(result, source_label=_source_label(pdf_file, paper_url))
+            pdf_path = await _save_upload(work, pdf_file)
+            result = run_check(pdf_path)
+            token = _store_result(result, source_label=_source_label(pdf_file))
             return RedirectResponse(url=f"/report/{token}", status_code=303)
-        except (DownloadError, ResolveError) as exc:
+        except ValueError as exc:
             return _TEMPLATES.TemplateResponse(
                 request,
                 "index.html",
@@ -135,69 +126,51 @@ def create_app() -> FastAPI:
     return app
 
 
-async def _resolve_pdf(
-    work: Path,
-    pdf_file: UploadFile | None,
-    paper_url: str | None,
-) -> Path:
-    has_file = pdf_file is not None and bool(pdf_file.filename)
-    url = (paper_url or "").strip()
-    if has_file and url:
-        raise ResolveError(
-            "请只选择「上传 PDF」或「粘贴 DOI / 论文链接」其中一种方式。",
-            "Use either file upload or DOI/URL paste, not both.",
-        )
-    if not has_file and not url:
-        raise ResolveError(
-            "请上传 PDF 文件，或粘贴 DOI / 论文网页 / PDF 链接。",
-            "Upload a PDF, or paste a DOI / paper webpage / PDF URL.",
-        )
+async def _save_upload(work: Path, pdf_file: UploadFile | None) -> Path:
+    if pdf_file is None or not pdf_file.filename:
+        raise ValueError("请上传 PDF 文件。")
+
+    data = await pdf_file.read()
+    if len(data) > 50 * 1024 * 1024:
+        raise ValueError("上传文件过大（上限 50 MB）。")
+    if not data.startswith(b"%PDF"):
+        raise ValueError("上传内容不是有效的 PDF（缺少 %PDF 文件头）。")
 
     dest = work / "paper.pdf"
-    if has_file:
-        assert pdf_file is not None
-        data = await pdf_file.read()
-        if len(data) > 50 * 1024 * 1024:
-            raise ResolveError("上传文件过大（上限 50 MB）。", "Upload exceeds 50 MB limit.")
-        if not data.startswith(b"%PDF"):
-            raise ResolveError(
-                "上传内容不是有效的 PDF（缺少 %PDF 文件头）。",
-                "Upload is not a valid PDF (missing %PDF header).",
-            )
-        dest.write_bytes(data)
-        return dest
-
-    return resolve_paper_to_pdf(url, dest)
+    dest.write_bytes(data)
+    return dest
 
 
-def _source_label(pdf_file: UploadFile | None, paper_url: str | None) -> str:
+def _source_label(pdf_file: UploadFile | None) -> str:
     if pdf_file and pdf_file.filename:
         return pdf_file.filename
-    return (paper_url or "").strip() or "paper.pdf"
+    return "paper.pdf"
 
 
 def _store_result(result: CheckResult, *, source_label: str) -> str:
     token = secrets.token_urlsafe(12)
-    by = result.audit.by_key()
-    data_mod = by.get("data")
-    method_mod = by.get("method")
-    nr = by.get("number_relations")
-    # Nested presentation: number_relations evidence under Data.
+    nr = result.audit.by_key().get("number_relations")
+    findings: list[dict[str, str]] = []
+    if nr:
+        for line in nr.evidence:
+            status = "info"
+            if line.startswith("[fail]"):
+                status = "fail"
+            elif line.startswith("[warn]"):
+                status = "warn"
+            elif line.startswith("[pass]"):
+                status = "pass"
+            findings.append({"status": status, "text": line})
+
     view = {
         "title": result.paper.title or "（未提取到标题）",
         "source_label": source_label,
         "page_count": result.paper.page_count,
-        "doi": result.paper.doi,
         "score": result.scores.score,
-        "data_score": result.scores.data_score,
-        "method_score": result.scores.method_score,
-        "data_note": result.scores.data_note,
-        "method_note": result.scores.method_note,
+        "score_note": result.scores.note,
         "audit_summary": result.audit.summary_status,
-        "data_module": data_mod,
-        "method_module": method_mod,
         "number_relations": nr,
-        "reproduce": result.reproduce,
+        "findings": findings,
     }
     _REPORTS[token] = {"markdown": result.markdown, "view": view}
     while len(_REPORTS) > _MAX_STORED:
